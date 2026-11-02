@@ -3,7 +3,7 @@ import hashlib
 from sqlalchemy import select
 
 from app.core.database import Base, SessionLocal, engine
-from app.models import InterviewQuestion, KnowledgeNode, Quiz
+from app.models import InterviewQuestion, KnowledgeLink, KnowledgeNode, Quiz
 
 SEED_NODES: list[dict] = [
     {
@@ -384,6 +384,231 @@ SEED_NODES: list[dict] = [
             }
         ],
     },
+    # ---------- 故障排查链：现象 → 原因 → 处置 ----------
+    # 这三组节点只承载排查链路，讲解正文控制在一屏内，便于在抽屉里与相邻节点对照阅读
+    {
+        "id": "symptom_serial_silent",
+        "node_key": "troubleshoot/serial/no-data",
+        "title": "现象：串口能打开但收不到数据",
+        "category": "PROTOCOL",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "现象描述：地面站或串口助手能成功打开端口，但收发区始终没有字节。\n\n"
+            "能打开说明驱动与线缆基本正常，问题更可能在**接线方式**、"
+            "**两端参数**或**端口占用**上。按原因清单逐条排除，"
+            "每改一处就回读一次数据，避免同时改动多个变量。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "cause_serial_not_crossed",
+        "node_key": "troubleshoot/serial/not-crossed",
+        "title": "原因：TX/RX 未交叉",
+        "category": "PROTOCOL",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "串口是全双工点对点链路，一端的 **TX 必须接另一端的 RX**。\n\n"
+            "直接 TX 接 TX 时，两端都在发送、都在等对方发，"
+            "表现出来的就是“端口能打开但一个字节也收不到”。\n\n"
+            "同时确认 GND 已共地：只接信号线不共地，电平没有参考，同样读不出正确数据。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "cause_serial_baud",
+        "node_key": "troubleshoot/serial/baud-mismatch",
+        "title": "原因：两端波特率不匹配",
+        "category": "PROTOCOL",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "UART 没有时钟线，双方完全依赖事先约定的波特率采样。\n\n"
+            "两端波特率不一致时，接收端会在错误的时刻采样，"
+            "结果要么全是乱码，要么被当成无效帧直接丢弃。\n\n"
+            "飞控串口常见默认值是 57600 或 115200，改之前先查清固件与地面站的配置。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "action_serial_cross",
+        "node_key": "troubleshoot/serial/cross-wires",
+        "title": "处置：对调 TX/RX 并共地",
+        "category": "PROTOCOL",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "1. 断电，把转接板的 TX 换到对方的 RX，RX 换到对方的 TX；\n"
+            "2. 确认 GND 已连接，且转接板电平跳线为 3.3V；\n"
+            "3. 重新上电，用已知会周期性发送的数据（如飞控心跳）验证是否有字节进来。\n\n"
+            "对调后仍无数据，再去看波特率是否一致，不要继续在接线上反复试。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "action_serial_baud",
+        "node_key": "troubleshoot/serial/unify-baud",
+        "title": "处置：两端统一波特率与帧格式",
+        "category": "PROTOCOL",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "1. 查清对端（飞控 / 模块）当前波特率，优先改本端去匹配；\n"
+            "2. 数据位 8、停止位 1、无校验保持一致；\n"
+            "3. 改完重新打开端口，观察是否仍有乱码。\n\n"
+            "如果只有部分字节正确，通常是波特率偏差或地线干扰，"
+            "而不是帧格式本身不匹配。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "symptom_gps_no_fix",
+        "node_key": "troubleshoot/gps/no-fix",
+        "title": "现象：GPS 迟迟不定位",
+        "category": "HARDWARE",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "现象描述：上电后卫星数长期为 0 或个位数，HDOP 迟迟降不下来，无法解锁。\n\n"
+            "先区分是**收不到星**还是**收到但质量差**：前者多为遮挡与供电，"
+            "后者多与干扰、安装位置有关。冷启动首次定位本身需要几十秒到数分钟，"
+            "但长时间无星就要按原因排查。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "cause_gps_antenna_blocked",
+        "node_key": "troubleshoot/gps/antenna-blocked",
+        "title": "原因：天线被遮挡或靠近干扰源",
+        "category": "HARDWARE",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "GPS 天线需要朝天开阔视野，金属机身、电池、碳板都会遮挡信号。\n\n"
+            "图传与电源线是常见干扰源：天线贴得太近时，"
+            "卫星数可能在悬停或加大油门时突然掉下去。\n\n"
+            "室内测试基本收不到星，这不是故障。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "action_gps_raise",
+        "node_key": "troubleshoot/gps/raise-antenna",
+        "title": "处置：抬高天线并拉开间距",
+        "category": "HARDWARE",
+        "difficulty": 2,
+        "model_anchor": None,
+        "content_markdown": (
+            "1. 把 GPS 天线架高到机身之上，天线面朝上；\n"
+            "2. 与图传天线、电源线保持尽量大的间距，必要时加屏蔽；\n"
+            "3. 到室外开阔处重新冷启动，观察卫星数与 HDOP 的变化；\n"
+            "4. 双天线机型确认两天线间距足够，间距过小航向会不稳。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "symptom_motor_hot",
+        "node_key": "troubleshoot/motor/overheat",
+        "title": "现象：悬停时电机与 ESC 发烫",
+        "category": "HARDWARE",
+        "difficulty": 3,
+        "model_anchor": None,
+        "content_markdown": (
+            "现象描述：悬停一两分钟后电机外壳烫手，ESC 也明显发热，"
+            "有时伴随电流偏大、续航变短。\n\n"
+            "温热是正常的，烫手说明长期工作在过流状态。"
+            "先排除桨的匹配与电机转向问题，再怀疑轴承与绕组。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "cause_motor_kv_prop",
+        "node_key": "troubleshoot/motor/kv-prop-mismatch",
+        "title": "原因：大桨配高 KV 导致过流",
+        "category": "HARDWARE",
+        "difficulty": 3,
+        "model_anchor": None,
+        "content_markdown": (
+            "KV 表示每伏特电压对应的空载转速。高 KV 电机配大桨时，"
+            "为维持目标转速需要更大的电流，超出 ESC 与电机绕组的承受范围。\n\n"
+            "典型表现就是悬停电流偏高、电机与 ESC 发烫，"
+            "长期如此会退磁或烧毁功率管。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+    {
+        "id": "action_motor_change_prop",
+        "node_key": "troubleshoot/motor/change-prop",
+        "title": "处置：换小桨或换低 KV 电机",
+        "category": "HARDWARE",
+        "difficulty": 3,
+        "model_anchor": None,
+        "content_markdown": (
+            "1. 优先换小一号的桨，成本最低，先看悬停电流是否回落；\n"
+            "2. 需要保持推力时，改用低 KV 电机配大桨；\n"
+            "3. 检查电机转向与桨的正反装，装反也会导致效率骤降、发热；\n"
+            "4. 复测悬停电流与温度，确认回到正常区间再继续飞。"
+        ),
+        "video_url": None,
+        "source_url": None,
+        "quizzes": [],
+        "interview_questions": [],
+    },
+]
+
+# 故障排查链：现象 → 原因、原因 → 处置。
+# 只写单向边，接口会按两个方向展开，前端因此能看到双向链接。
+SEED_LINKS: list[dict] = [
+    # 串口无数据
+    {"id": "lk_serial_1", "from_id": "symptom_serial_silent", "to_id": "cause_serial_not_crossed",
+     "relation": "SYMPTOM_CAUSE"},
+    {"id": "lk_serial_2", "from_id": "symptom_serial_silent", "to_id": "cause_serial_baud",
+     "relation": "SYMPTOM_CAUSE"},
+    {"id": "lk_serial_3", "from_id": "cause_serial_not_crossed", "to_id": "action_serial_cross",
+     "relation": "CAUSE_ACTION"},
+    {"id": "lk_serial_4", "from_id": "cause_serial_baud", "to_id": "action_serial_baud",
+     "relation": "CAUSE_ACTION"},
+    # GPS 不定位
+    {"id": "lk_gps_1", "from_id": "symptom_gps_no_fix", "to_id": "cause_gps_antenna_blocked",
+     "relation": "SYMPTOM_CAUSE"},
+    {"id": "lk_gps_2", "from_id": "cause_gps_antenna_blocked", "to_id": "action_gps_raise",
+     "relation": "CAUSE_ACTION"},
+    # 电机发烫
+    {"id": "lk_motor_1", "from_id": "symptom_motor_hot", "to_id": "cause_motor_kv_prop",
+     "relation": "SYMPTOM_CAUSE"},
+    {"id": "lk_motor_2", "from_id": "cause_motor_kv_prop", "to_id": "action_motor_change_prop",
+     "relation": "CAUSE_ACTION"},
 ]
 
 
@@ -393,7 +618,7 @@ def _content_hash(text: str) -> str:
 
 def main() -> None:
     Base.metadata.create_all(bind=engine)
-    created = skipped = 0
+    created = skipped = linked = 0
 
     with SessionLocal() as db:
         for spec in SEED_NODES:
@@ -433,9 +658,16 @@ def main() -> None:
 
             created += 1
 
+        # 排查链同样幂等：已存在的边不重复插入
+        for spec in SEED_LINKS:
+            if db.get(KnowledgeLink, spec["id"]) is not None:
+                continue
+            db.add(KnowledgeLink(**spec))
+            linked += 1
+
         db.commit()
 
-    print(f"seed finished: created={created}, skipped={skipped}")
+    print(f"seed finished: created={created}, skipped={skipped}, links={linked}")
 
 
 if __name__ == "__main__":

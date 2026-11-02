@@ -128,3 +128,66 @@ export async function searchKnowledge(q: string, limit = 8): Promise<KnowledgeSe
     })),
   };
 }
+
+/* ------------------------ 现象 ↔ 原因 ↔ 处置 双向链接 ------------------------ */
+
+/** 当前节点在故障排查链里的角色 */
+export type KnowledgeLinkRole = 'SYMPTOM' | 'CAUSE' | 'ACTION';
+
+export interface KnowledgeLinkedNode {
+  nodeId: string;
+  title: string;
+  category: NodeCategory;
+  difficulty: number;
+  /** 1 为直接关系，2 为经原因中转（现象看到处置、处置反查现象） */
+  hops: number;
+}
+
+export interface KnowledgeLinks {
+  nodeId: string;
+  roles: KnowledgeLinkRole[];
+  symptoms: KnowledgeLinkedNode[];
+  causes: KnowledgeLinkedNode[];
+  actions: KnowledgeLinkedNode[];
+}
+
+interface ApiKnowledgeLinkedNode {
+  id: string;
+  title: string;
+  category: NodeCategory;
+  difficulty: number;
+  hops: number;
+}
+
+interface ApiKnowledgeLinks {
+  node_id: string;
+  roles: KnowledgeLinkRole[];
+  symptoms: ApiKnowledgeLinkedNode[];
+  causes: ApiKnowledgeLinkedNode[];
+  actions: ApiKnowledgeLinkedNode[];
+}
+
+const toLinkedNode = (item: ApiKnowledgeLinkedNode): KnowledgeLinkedNode => ({
+  nodeId: item.id,
+  title: item.title,
+  category: item.category,
+  difficulty: item.difficulty,
+  hops: item.hops,
+});
+
+export async function fetchKnowledgeLinks(nodeId: string): Promise<KnowledgeLinks> {
+  const response = await apiFetch(
+    `${API_BASE}/api/knowledge/${encodeURIComponent(nodeId)}/links`,
+  );
+  if (!response.ok) {
+    throw new Error(`GET /api/knowledge/{id}/links failed: ${response.status}`);
+  }
+  const data = (await response.json()) as ApiKnowledgeLinks;
+  return {
+    nodeId: data.node_id,
+    roles: data.roles,
+    symptoms: data.symptoms.map(toLinkedNode),
+    causes: data.causes.map(toLinkedNode),
+    actions: data.actions.map(toLinkedNode),
+  };
+}

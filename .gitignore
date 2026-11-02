@@ -37,21 +37,21 @@ coverage/
 .env
 .env.local
 
-# 与本项目无关的第三方仓库、模型与大文件目录
-RoboTwin/
-Robotwin-radeon-cloud/
-lingbot-vla-v2/
-dc-phoenix/
-hw-qcom-toolbox/
-shizuku/
-models/
-stage1_dcp/
-stage1_evidence/
-eval_logs/
-.oss_ckpt/
-.scratch/
-.screenshots/
-_contest_template/
-_tools/
-灵知探索队_初赛提交材料/
-*.zip
+# 与本项目无关的第三方仓库、模型与大文件目录（只匹配仓库根，避免误伤 backend/app/models）
+/RoboTwin/
+/Robotwin-radeon-cloud/
+/lingbot-vla-v2/
+/dc-phoenix/
+/hw-qcom-toolbox/
+/shizuku/
+/models/
+/stage1_dcp/
+/stage1_evidence/
+/eval_logs/
+/.oss_ckpt/
+/.scratch/
+/.screenshots/
+/_contest_template/
+/_tools/
+/灵知探索队_初赛提交材料/
+/*.zip

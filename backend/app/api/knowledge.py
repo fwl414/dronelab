@@ -9,10 +9,13 @@ from app.schemas.knowledge import (
     KnowledgeGraphGroupOut,
     KnowledgeGraphNodeOut,
     KnowledgeGraphOut,
+    KnowledgeLinkedNodeOut,
+    KnowledgeLinksOut,
     KnowledgeNodeDetailOut,
     KnowledgeNodeOut,
     KnowledgeSearchOut,
 )
+from app.services.knowledge_links import resolve_links
 from app.services.knowledge_search import resolve_citation, search_knowledge_with_mode
 
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
@@ -118,3 +121,22 @@ def get_node(node_id: str, db: Session = Depends(get_db)) -> KnowledgeNode:
     if node is None:
         raise HTTPException(status_code=404, detail=f"知识点 {node_id} 不存在或未发布")
     return node
+
+
+@router.get("/{node_id}/links", response_model=KnowledgeLinksOut)
+def get_node_links(node_id: str, db: Session = Depends(get_db)) -> KnowledgeLinksOut:
+    """现象 ↔ 原因 ↔ 处置 双向链接。
+
+    有向边存一份，两个方向都展开：现象能看到原因与处置，
+    处置也能反查原因与现象；间接关系用 hops=2 标注。
+    """
+    links = resolve_links(db, node_id)
+    if links is None:
+        raise HTTPException(status_code=404, detail=f"知识点 {node_id} 不存在或未发布")
+    return KnowledgeLinksOut(
+        node_id=links["node_id"],
+        roles=links["roles"],
+        symptoms=[KnowledgeLinkedNodeOut(**item) for item in links["symptoms"]],
+        causes=[KnowledgeLinkedNodeOut(**item) for item in links["causes"]],
+        actions=[KnowledgeLinkedNodeOut(**item) for item in links["actions"]],
+    )

@@ -1,5 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ExternalLink, PlayCircle, X } from 'lucide-react';
+import { ArrowRight, ExternalLink, PlayCircle, Wrench, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import {
+  fetchKnowledgeLinks,
+  type KnowledgeLinkedNode,
+  type KnowledgeLinkRole,
+  type KnowledgeLinks,
+} from '../../api/knowledge';
 import { findKnowledgeById } from '../../data/mockKnowledge';
 import type { KnowledgeNode, KnowledgeVideo } from '../../types';
 import { useAppStore } from '../../store/useAppStore';
@@ -47,6 +54,35 @@ function parseVideo(url: string): { platform: VideoPlatform; id: string | null; 
 
 const formatStart = (seconds: number) =>
   `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+
+const ROLE_LABEL: Record<KnowledgeLinkRole, string> = {
+  SYMPTOM: '现象',
+  CAUSE: '原因',
+  ACTION: '处置',
+};
+
+/** 现象 / 原因 / 处置 三组的展示顺序与配色，与后端 ROLE_ORDER 保持一致 */
+const LINK_GROUPS: {
+  role: KnowledgeLinkRole;
+  items: (links: KnowledgeLinks) => KnowledgeLinkedNode[];
+  tone: string;
+}[] = [
+  {
+    role: 'SYMPTOM',
+    items: (links) => links.symptoms,
+    tone: 'border-rose-500/30 bg-rose-500/10 text-rose-300',
+  },
+  {
+    role: 'CAUSE',
+    items: (links) => links.causes,
+    tone: 'border-amber-500/30 bg-amber-500/10 text-amber-300',
+  },
+  {
+    role: 'ACTION',
+    items: (links) => links.actions,
+    tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
+  },
+];
 
 /** 多视频候选优先；老数据只有单条 videoUrl 时也兼容 */
 function collectVideos(node: KnowledgeNode): KnowledgeVideo[] {
@@ -118,6 +154,35 @@ export function InfoDrawer() {
     ? nodes.find((item) => item.id === activePartId) ?? findKnowledgeById(activePartId)
     : undefined;
   const videos = node ? collectVideos(node) : [];
+  const [links, setLinks] = useState<KnowledgeLinks | null>(null);
+
+  // 排查链只来自后端；接口不可用或本地 Mock 模式下整块隐藏，不影响讲解阅读
+  const nodeId = node?.id;
+  useEffect(() => {
+    if (!nodeId || source !== 'api') {
+      setLinks(null);
+      return;
+    }
+    let alive = true;
+    setLinks(null);
+    fetchKnowledgeLinks(nodeId)
+      .then((data) => {
+        if (alive) setLinks(data);
+      })
+      .catch((reason: unknown) => {
+        console.warn('排查链加载失败', reason);
+        if (alive) setLinks(null);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [nodeId, source]);
+
+  const linkGroups = links
+    ? LINK_GROUPS.map((group) => ({ ...group, nodes: group.items(links) })).filter(
+        (group) => group.nodes.length > 0,
+      )
+    : [];
 
   return (
     <AnimatePresence>
@@ -168,6 +233,60 @@ export function InfoDrawer() {
 
               {/* 原理图解：把抽象的三相换相、桨位旋向、信号流画出来 */}
               <KnowledgeFigure node={node} />
+
+              {linkGroups.length > 0 && (
+                <section className="mt-6">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <h3 className="flex items-center gap-1.5 text-xs font-medium text-slate-300">
+                      <Wrench size={13} className="text-accent" /> 故障排查链
+                    </h3>
+                    {links && links.roles.length > 0 && (
+                      <span className="shrink-0 text-[10px] text-slate-500">
+                        当前：{links.roles.map((role) => ROLE_LABEL[role]).join(' / ')}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[10px] leading-4 text-slate-500">
+                    现象 ↔ 原因 ↔ 处置 可双向跳转，标「间接」的是经原因中转的关系。
+                  </p>
+
+                  <div className="mt-3 space-y-3">
+                    {linkGroups.map((group) => (
+                      <div key={group.role}>
+                        <span
+                          className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${group.tone}`}
+                        >
+                          {ROLE_LABEL[group.role]}
+                        </span>
+                        <ul className="mt-1.5 space-y-1.5">
+                          {group.nodes.map((item) => (
+                            <li key={item.nodeId}>
+                              <button
+                                type="button"
+                                onClick={() => setActivePartId(item.nodeId)}
+                                className="group/link flex w-full items-center gap-2 rounded-lg border border-line bg-slate-900/40 px-3 py-2 text-left transition-colors hover:border-accent/40 hover:bg-slate-900"
+                              >
+                                <ArrowRight
+                                  size={11}
+                                  className="shrink-0 text-slate-600 group-hover/link:text-accent"
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[12px] text-slate-200 group-hover/link:text-accent">
+                                  {item.title}
+                                </span>
+                                {item.hops > 1 && (
+                                  <span className="shrink-0 rounded border border-line px-1 py-0.5 text-[9px] text-slate-500">
+                                    间接
+                                  </span>
+                                )}
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              )}
 
               {videos.length > 0 && (
                 <section className="mt-6">
