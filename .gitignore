@@ -1,0 +1,57 @@
+# 依赖安装目录
+node_modules/
+.venv/
+venv/
+
+# 构建产物
+dist/
+build/
+*.tsbuildinfo
+# tsc -b 会把 TS 配置编译成同名 JS/DTS，属于产物而非源码
+dfsils-web/vite.config.js
+dfsils-web/vite.config.d.ts
+dfsils-web/vitest.config.js
+dfsils-web/vitest.config.d.ts
+
+# Python 缓存与测试缓存
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# 本地数据库、上传与运行日志
+*.db
+*.db-journal
+*.sqlite
+*.sqlite3
+backend/var/
+
+# 前端测试与报告产物
+test-results/
+playwright-report/
+blob-report/
+coverage/
+
+# 环境变量与密钥
+.env
+.env.local
+
+# 与本项目无关的第三方仓库、模型与大文件目录
+RoboTwin/
+Robotwin-radeon-cloud/
+lingbot-vla-v2/
+dc-phoenix/
+hw-qcom-toolbox/
+shizuku/
+models/
+stage1_dcp/
+stage1_evidence/
+eval_logs/
+.oss_ckpt/
+.scratch/
+.screenshots/
+_contest_template/
+_tools/
+灵知探索队_初赛提交材料/
+*.zip

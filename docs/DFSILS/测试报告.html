@@ -1,0 +1,364 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>DFSILS 全量功能测试报告 · 2026-11-02</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #16213a;
+    --panel-2: #1c2947;
+    --line: #2a3a5c;
+    --text: #e6edf7;
+    --muted: #93a4c3;
+    --accent: #4dd4ac;
+    --accent-2: #7aa2ff;
+    --warn: #f5c26b;
+    --bad: #f2777a;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: radial-gradient(1200px 600px at 15% -10%, #1b2f52 0%, transparent 60%), var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", -apple-system, sans-serif;
+    line-height: 1.65;
+    font-size: 14px;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 40px 28px 80px; }
+  header { padding-bottom: 24px; border-bottom: 1px solid var(--line); }
+  .eyebrow { color: var(--accent); font-size: 12px; letter-spacing: .18em; text-transform: uppercase; }
+  h1 { margin: 8px 0 6px; font-size: 30px; letter-spacing: .01em; }
+  .sub { color: var(--muted); font-size: 13px; }
+  .badge-row { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .badge {
+    font-size: 12px; padding: 4px 10px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--panel); color: var(--muted);
+  }
+  .badge.ok { color: var(--accent); border-color: rgba(77,212,172,.4); background: rgba(77,212,172,.1); }
+  h2 { font-size: 19px; margin: 40px 0 14px; padding-left: 12px; border-left: 3px solid var(--accent); }
+  h3 { font-size: 15px; color: var(--accent-2); margin: 22px 0 10px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-top: 20px; }
+  .card {
+    background: linear-gradient(180deg, var(--panel-2), var(--panel));
+    border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px;
+  }
+  .card .k { color: var(--muted); font-size: 12px; }
+  .card .v { font-size: 26px; font-weight: 700; margin-top: 4px; color: var(--accent); }
+  .card .v small { font-size: 13px; color: var(--muted); font-weight: 400; }
+  table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 9px 10px; text-align: left; vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; background: rgba(255,255,255,.02); }
+  tr:hover td { background: rgba(122,162,255,.05); }
+  code, .mono { font-family: "Cascadia Code", Consolas, monospace; font-size: 12px; }
+  code { background: rgba(255,255,255,.06); padding: 1px 5px; border-radius: 4px; }
+  .tag { display: inline-block; font-size: 11px; padding: 1px 8px; border-radius: 999px; }
+  .pass { color: var(--accent); background: rgba(77,212,172,.12); border: 1px solid rgba(77,212,172,.35); }
+  .fail { color: var(--bad); background: rgba(242,119,122,.12); border: 1px solid rgba(242,119,122,.35); }
+  .warn { color: var(--warn); background: rgba(245,194,107,.12); border: 1px solid rgba(245,194,107,.35); }
+  .note {
+    background: rgba(245,194,107,.08); border: 1px solid rgba(245,194,107,.3);
+    border-radius: 10px; padding: 12px 16px; margin: 14px 0; font-size: 13px;
+  }
+  .note b { color: var(--warn); }
+  pre {
+    background: #0b1220; border: 1px solid var(--line); border-radius: 10px;
+    padding: 14px 16px; overflow-x: auto; font-size: 12px; line-height: 1.55;
+  }
+  ul { margin: 8px 0; padding-left: 20px; }
+  li { margin: 4px 0; }
+  footer { margin-top: 48px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+  @media print {
+    body { background: #fff; color: #111; }
+    .card, .note, pre, table { border-color: #ccc; background: #fff; }
+    .card .v, .eyebrow, h3 { color: #0a7f68; }
+    h2 { border-left-color: #0a7f68; }
+    th { background: #f3f3f3; }
+    .badge { border-color: #ccc; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="eyebrow">DFSILS · Drone Flight Systems Immersive Learning Sandbox</div>
+    <h1>全量功能测试报告</h1>
+    <div class="sub">执行日期：2026-11-02 · 执行环境：Windows / 本地开发态 · 报告版本：v1.0</div>
+    <div class="badge-row">
+      <span class="badge ok">总体结果：全部通过</span>
+      <span class="badge ok">后端 224/224</span>
+      <span class="badge ok">前端 184/184</span>
+      <span class="badge ok">线上 API 36/36</span>
+      <span class="badge ok">UI 路由 20/20</span>
+      <span class="badge">阻断缺陷 0</span>
+    </div>
+  </header>
+
+  <h2>一、结论摘要</h2>
+  <p>
+    本次测试覆盖前后端自动化测试、运行中服务的真实接口冒烟、以及全部前端路由的浏览器渲染检查，共执行
+    <b>444</b> 项自动化用例（后端 224 + 前端 184 + 线上 API 36）与 <b>20</b> 条路由的 UI 冒烟。
+    结果：<b>全部通过，无阻断级缺陷</b>。识别出 1 项环境准备问题（后端 venv 未预装测试依赖）与 4 项改进建议，
+    均不影响功能正确性。
+  </p>
+  <div class="cards">
+    <div class="card"><div class="k">后端 pytest</div><div class="v">224 <small>/ 224</small></div><div class="k">21 个测试文件 · 5.32s</div></div>
+    <div class="card"><div class="k">前端 vitest</div><div class="v">184 <small>/ 184</small></div><div class="k">26 个测试文件 · 6.56s</div></div>
+    <div class="card"><div class="k">TypeScript 类型检查</div><div class="v">0 <small>错误</small></div><div class="k">tsc --noEmit 通过</div></div>
+    <div class="card"><div class="k">运行中服务 API 冒烟</div><div class="v">36 <small>/ 36</small></div><div class="k">真实 HTTP + SQLite</div></div>
+    <div class="card"><div class="k">浏览器路由冒烟</div><div class="v">20 <small>/ 20</small></div><div class="k">全部路由渲染正常</div></div>
+    <div class="card"><div class="k">阻断/严重缺陷</div><div class="v">0</div><div class="k">P0/P1 均为 0</div></div>
+  </div>
+
+  <h2>二、测试环境</h2>
+  <table>
+    <thead><tr><th style="width:26%">项目</th><th>配置</th></tr></thead>
+    <tbody>
+      <tr><td>操作系统</td><td>Windows（本地开发机）</td></tr>
+      <tr><td>前端</td><td class="mono">f:\aliyun\dfsils-web</td></tr>
+      <tr><td>前端技术栈</td><td>React 18.3.1 · TypeScript 5.5.4 · Vite 5.4.8 · Tailwind 3.4.10 · Zustand 4.5.5 · three 0.169 / R3F 8.17 · Vitest 2.1.9</td></tr>
+      <tr><td>前端服务</td><td><a href="http://localhost:5173">http://localhost:5173</a>（Vite dev server，HTTP 200）</td></tr>
+      <tr><td>后端</td><td class="mono">f:\aliyun\backend（.venv）</td></tr>
+      <tr><td>后端技术栈</td><td>Python 3.14.6 · FastAPI 0.162.0 · Starlette 1.9.0 · Pydantic 2.14.1 · SQLAlchemy 2.1.6 · SQLite</td></tr>
+      <tr><td>后端服务</td><td><a href="http://127.0.0.1:8000/health">http://127.0.0.1:8000</a>（uvicorn，127.0.0.1:8000）</td></tr>
+      <tr><td>Node / npm</td><td>v20.15.1 / 10.7.0</td></tr>
+      <tr><td>测试框架</td><td>pytest 9.2.0 + httpx 0.28.1；Vitest 2.1.9 + Testing Library + jsdom 25</td></tr>
+      <tr><td>健康检查</td><td><code>{"status":"ok","env":"dev","database":{"status":"ok","dialect":"sqlite"}}</code></td></tr>
+    </tbody>
+  </table>
+
+  <h2>三、测试范围与方法</h2>
+  <p>按“四层验证”组织，既验证代码逻辑，也验证真实运行态：</p>
+  <table>
+    <thead><tr><th style="width:20%">层级</th><th style="width:34%">范围</th><th>方法</th></tr></thead>
+    <tbody>
+      <tr><td>1. 后端单元 / 接口</td><td>鉴权、知识库、题库、社区、房间、面试、游戏实验、流水线、频控、LLM 适配</td><td>pytest 全量执行（内存 SQLite + TestClient + WebSocket 用例）</td></tr>
+      <tr><td>2. 前端单元 / 组件</td><td>API 封装、状态仓库、全部页面组件交互</td><td>vitest + Testing Library，jsdom 环境</td></tr>
+      <tr><td>3. 类型与构建</td><td>全量 TS 类型</td><td><code>tsc --noEmit</code></td></tr>
+      <tr><td>4. 线上冒烟 / E2E</td><td>运行中的 FastAPI 实例 + 浏览器访问全部 20 条路由</td><td>httpx 脚本按业务链路串联调用；浏览器代理逐页打开并检查控制台</td></tr>
+    </tbody>
+  </table>
+
+  <h2>四、后端测试结果（pytest）</h2>
+  <p>合计 <b>224 项，通过 224，失败 0，跳过 0</b>，耗时 5.32 秒。仅产生 1 条提示级警告（见风险 R4）。</p>
+  <table>
+    <thead><tr><th style="width:38%">测试文件</th><th style="width:12%">用例数</th><th style="width:12%">结果</th><th>覆盖要点</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">test_auth.py</td><td>7</td><td><span class="tag pass">PASS</span></td><td>用户名认领、令牌签发/校验、错钥拒绝</td></tr>
+      <tr><td class="mono">test_boss_badges.py</td><td>14</td><td><span class="tag pass">PASS</span></td><td>Boss 出题不泄露答案、判分、XP/徽章解锁、终端联动</td></tr>
+      <tr><td class="mono">test_bugcatcher.py</td><td>13</td><td><span class="tag pass">PASS</span></td><td>场景列表脱敏、脚本化检查输出、根因判定与防刷分</td></tr>
+      <tr><td class="mono">test_community.py</td><td>7</td><td><span class="tag pass">PASS</span></td><td>发布/审核流转、点赞去重、举报与处置、匿名 401</td></tr>
+      <tr><td class="mono">test_interview.py</td><td>14</td><td><span class="tag pass">PASS</span></td><td>会话状态机、作答/跳过/中止、报告、超时自动跳过</td></tr>
+      <tr><td class="mono">test_interview_llm.py</td><td>4</td><td><span class="tag pass">PASS</span></td><td>LLM 打分链路（离线桩，不依赖外网 Key）</td></tr>
+      <tr><td class="mono">test_interview_stats.py</td><td>7</td><td><span class="tag pass">PASS</span></td><td>历史统计、维度均分、薄弱点聚合</td></tr>
+      <tr><td class="mono">test_knowledge_graph.py</td><td>4</td><td><span class="tag pass">PASS</span></td><td>图谱节点/锚点、未发布节点隔离</td></tr>
+      <tr><td class="mono">test_knowledge_search.py</td><td>5</td><td><span class="tag pass">PASS</span></td><td>关键词检索、排序与空结果</td></tr>
+      <tr><td class="mono">test_llm_adapter.py</td><td>6</td><td><span class="tag pass">PASS</span></td><td>适配器超时/降级/返回结构</td></tr>
+      <tr><td class="mono">test_mentor.py</td><td>22</td><td><span class="tag pass">PASS</span></td><td>导师问答、RAG 证据、频控、无 Key 时兜底</td></tr>
+      <tr><td class="mono">test_mission.py</td><td>22</td><td><span class="tag pass">PASS</span></td><td>航线几何校验、禁飞区相交、评分与重复通关</td></tr>
+      <tr><td class="mono">test_pid_lab.py</td><td>14</td><td><span class="tag pass">PASS</span></td><td>PID 仿真、参考解不下发、评分门槛与防刷</td></tr>
+      <tr><td class="mono">test_pipeline.py</td><td>14</td><td><span class="tag pass">PASS</span></td><td>采集运行、候选审核/发布/打标、批处理</td></tr>
+      <tr><td class="mono">test_quizzes.py</td><td>6</td><td><span class="tag pass">PASS</span></td><td>题目列表隐藏答案、未发布节点 404、XP 只记一次</td></tr>
+      <tr><td class="mono">test_ratelimit.py</td><td>5</td><td><span class="tag pass">PASS</span></td><td>频控窗口与重置</td></tr>
+      <tr><td class="mono">test_review.py</td><td>4</td><td><span class="tag pass">PASS</span></td><td>错题本、学习进度聚合</td></tr>
+      <tr><td class="mono">test_rooms.py</td><td>9</td><td><span class="tag pass">PASS</span></td><td>建房/加入/开局、容量、WebSocket 实时作答与重连</td></tr>
+      <tr><td class="mono">test_terminal.py</td><td>23</td><td><span class="tag pass">PASS</span></td><td>白名单命令、脚本化输出、任务达成、未知命令拒绝</td></tr>
+      <tr><td class="mono">test_webusb_lab.py</td><td>17</td><td><span class="tag pass">PASS</span></td><td>六步流程、四项预检、心跳、评分与重复通关</td></tr>
+      <tr><td class="mono">test_wiring.py</td><td>7</td><td><span class="tag pass">PASS</span></td><td>接线对错判定、自连拒绝、XP 只发一次</td></tr>
+    </tbody>
+  </table>
+
+  <h2>五、前端测试结果（vitest + tsc）</h2>
+  <p>合计 <b>26 个测试文件 / 184 项用例，通过 184，失败 0</b>，耗时 6.56 秒；<code>tsc --noEmit</code> 无类型错误。</p>
+  <table>
+    <thead><tr><th style="width:40%">测试文件</th><th style="width:12%">用例数</th><th style="width:12%">结果</th><th>覆盖要点</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">src/api/auth.test.ts</td><td>10</td><td><span class="tag pass">PASS</span></td><td>认领/令牌/用户引导</td></tr>
+      <tr><td class="mono">src/api/community.test.ts</td><td>7</td><td><span class="tag pass">PASS</span></td><td>条目、点赞、举报</td></tr>
+      <tr><td class="mono">src/api/interview.test.ts</td><td>15</td><td><span class="tag pass">PASS</span></td><td>会话、作答、报告、统计</td></tr>
+      <tr><td class="mono">src/api/quiz.test.ts</td><td>3</td><td><span class="tag pass">PASS</span></td><td>题库与提交</td></tr>
+      <tr><td class="mono">src/api/rooms.test.ts</td><td>12</td><td><span class="tag pass">PASS</span></td><td>建房/加入/开局/查询</td></tr>
+      <tr><td class="mono">src/api/user.test.ts</td><td>8</td><td><span class="tag pass">PASS</span></td><td>用户、经验、已发现部件</td></tr>
+      <tr><td class="mono">src/components/ui/QuizPanel.test.tsx</td><td>6</td><td><span class="tag pass">PASS</span></td><td>答题面板交互与解析</td></tr>
+      <tr><td class="mono">src/pages/Boss.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>Boss 答题与结算</td></tr>
+      <tr><td class="mono">src/pages/BugCatcher.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>检查输出与根因提交</td></tr>
+      <tr><td class="mono">src/pages/Community.test.tsx</td><td>6</td><td><span class="tag pass">PASS</span></td><td>选题作答、发布、排行</td></tr>
+      <tr><td class="mono">src/pages/Dashboard.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>星图进度、XP、已发现部件</td></tr>
+      <tr><td class="mono">src/pages/Interview.test.tsx</td><td>11</td><td><span class="tag pass">PASS</span></td><td>开始面试、逐题作答、报告</td></tr>
+      <tr><td class="mono">src/pages/InterviewStats.test.tsx</td><td>9</td><td><span class="tag pass">PASS</span></td><td>趋势、维度均分、薄弱点</td></tr>
+      <tr><td class="mono">src/pages/Lab.test.tsx</td><td>6</td><td><span class="tag pass">PASS</span></td><td>3D 实验室说明、视角预设、爆炸视图</td></tr>
+      <tr><td class="mono">src/pages/Mentor.test.tsx</td><td>9</td><td><span class="tag pass">PASS</span></td><td>问答、建议问题、降级提示</td></tr>
+      <tr><td class="mono">src/pages/Mission.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>航点增删、撤销/清空、校验</td></tr>
+      <tr><td class="mono">src/pages/PartsLibrary.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>分类、搜索、缺件、装配持久化</td></tr>
+      <tr><td class="mono">src/pages/PidLab.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>参数滑块、仿真、达标</td></tr>
+      <tr><td class="mono">src/pages/Review.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>错题本与回放</td></tr>
+      <tr><td class="mono">src/pages/Room.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>房间成员、对局、重连</td></tr>
+      <tr><td class="mono">src/pages/RouteDetail.test.tsx</td><td>5</td><td><span class="tag pass">PASS</span></td><td>关卡分类、难度排序</td></tr>
+      <tr><td class="mono">src/pages/Sandbox.test.tsx</td><td>4</td><td><span class="tag pass">PASS</span></td><td>接线沙箱交互</td></tr>
+      <tr><td class="mono">src/pages/Terminal.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>命令执行、任务达成</td></tr>
+      <tr><td class="mono">src/pages/WebUsb.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>六步流程、预检、模拟遥测、失败提示</td></tr>
+      <tr><td class="mono">src/pages/Workshop.test.tsx</td><td>7</td><td><span class="tag pass">PASS</span></td><td>草稿创建/编辑/列表</td></tr>
+      <tr><td class="mono">src/store/useAppStore.test.ts</td><td>6</td><td><span class="tag pass">PASS</span></td><td>状态更新、进度推导</td></tr>
+    </tbody>
+  </table>
+
+  <h2>六、运行中服务 API 冒烟（36 项）</h2>
+  <p>直接对 <code>http://127.0.0.1:8000</code> 的 FastAPI 实例发起真实 HTTP 请求，串联关键业务链路（注册 → 答题 → 社区发布 → 建房 → 开局 → 实验 → 面试 → 清理），验证部署态而非测试态。结果：<b>36 项全部 PASS</b>。</p>
+  <table>
+    <thead><tr><th style="width:32%">用例</th><th style="width:9%">结果</th><th>实测证据</th></tr></thead>
+    <tbody>
+      <tr><td>健康检查 /health</td><td><span class="tag pass">PASS</span></td><td>db=sqlite，database.status=ok</td></tr>
+      <tr><td>注册用户 /api/auth/claim</td><td><span class="tag pass">PASS</span></td><td>201，返回 token + user</td></tr>
+      <tr><td>令牌校验 /api/auth/me</td><td><span class="tag pass">PASS</span></td><td>Bearer 校验通过，has_credential=true</td></tr>
+      <tr><td>用户信息 /api/users/{id}</td><td><span class="tag pass">PASS</span></td><td>level 由 XP 派生正确</td></tr>
+      <tr><td>增加经验 /xp</td><td><span class="tag pass">PASS</span></td><td>xp 0 → 7</td></tr>
+      <tr><td>学习进度 /api/progress</td><td><span class="tag pass">PASS</span></td><td>111 条节点进度</td></tr>
+      <tr><td>知识点列表</td><td><span class="tag pass">PASS</span></td><td>50 个节点</td></tr>
+      <tr><td>知识点搜索</td><td><span class="tag pass">PASS</span></td><td>q=UART 命中 4 条</td></tr>
+      <tr><td>知识图谱</td><td><span class="tag pass">PASS</span></td><td>total=111，anchored=3</td></tr>
+      <tr><td>知识点详情</td><td><span class="tag pass">PASS</span></td><td>返回标题与正文</td></tr>
+      <tr><td>节点题目列表</td><td><span class="tag pass">PASS</span></td><td>3 题，answer_index 已隐藏</td></tr>
+      <tr><td>答题提交</td><td><span class="tag pass">PASS</span></td><td>201，correct=true，XP +10</td></tr>
+      <tr><td>错题本</td><td><span class="tag pass">PASS</span></td><td>返回 0 条（首次答对）</td></tr>
+      <tr><td>社区题目列表</td><td><span class="tag pass">PASS</span></td><td>仅返回已发布条目</td></tr>
+      <tr><td>社区发布题目</td><td><span class="tag pass">PASS</span></td><td>201，status=PENDING（待审核）</td></tr>
+      <tr><td>我的发布</td><td><span class="tag pass">PASS</span></td><td>1 条，与当前用户绑定</td></tr>
+      <tr><td>点赞</td><td><span class="tag pass">PASS</span></td><td>未发布条目返回 409（符合设计）</td></tr>
+      <tr><td>排行榜</td><td><span class="tag pass">PASS</span></td><td>结构正常</td></tr>
+      <tr><td>审核队列 / 举报</td><td><span class="tag pass">PASS</span></td><td>普通用户 403（符合权限设计）</td></tr>
+      <tr><td>创建房间</td><td><span class="tag pass">PASS</span></td><td>201，source=MIXED，2 人入场</td></tr>
+      <tr><td>房间详情</td><td><span class="tag pass">PASS</span></td><td>参与者 2，题量 3</td></tr>
+      <tr><td>开始对战</td><td><span class="tag pass">PASS</span></td><td>status=PLAYING，current_index=0</td></tr>
+      <tr><td>接线校验</td><td><span class="tag pass">PASS</span></td><td>2 个任务，错误连线 correct=false</td></tr>
+      <tr><td>终端模拟</td><td><span class="tag pass">PASS</span></td><td>4 任务，ss -lunp 输出含 14550</td></tr>
+      <tr><td>Boss 题库</td><td><span class="tag pass">PASS</span></td><td>链路总师，6 题，答案未泄露</td></tr>
+      <tr><td>捉虫检查 + 诊断</td><td><span class="tag pass">PASS</span></td><td>3 场景，clue=true，错判 correct=false</td></tr>
+      <tr><td>徽章</td><td><span class="tag pass">PASS</span></td><td>3 枚徽章</td></tr>
+      <tr><td>AI 导师问答</td><td><span class="tag pass">PASS</span></td><td>1.2–1.9s，离线兜底返回完整回答</td></tr>
+      <tr><td>PID 仿真</td><td><span class="tag pass">PASS</span></td><td>2 场景，默认参数得分 52</td></tr>
+      <tr><td>航线校验</td><td><span class="tag pass">PASS</span></td><td>2 场景，非法航线得分 62</td></tr>
+      <tr><td>WebUSB 流程</td><td><span class="tag pass">PASS</span></td><td>6 步全勾选，评分 100，passed=true</td></tr>
+      <tr><td>面试完整流程</td><td><span class="tag pass">PASS</span></td><td>建会话（2 题）→ 作答入轮 → 中止 ABORTED</td></tr>
+      <tr><td>面试统计 / 历史</td><td><span class="tag pass">PASS</span></td><td>会话列表、统计、历史均可读</td></tr>
+      <tr><td>采集流水线</td><td><span class="tag pass">PASS</span></td><td>1 条运行记录，50 个候选节点</td></tr>
+      <tr><td>动作日志</td><td><span class="tag pass">PASS</span></td><td>7 条（含答题/实验动作）</td></tr>
+      <tr><td>清理草稿</td><td><span class="tag pass">PASS</span></td><td>测试条目已删除，未污染数据</td></tr>
+    </tbody>
+  </table>
+  <div class="note">
+    <b>说明：</b>冒烟过程中发现 9 处“预期外返回”最初被记为失败，逐条核对后确认均为脚本对响应结构的错误假设
+    （如 <code>/api/auth/me</code> 返回 <code>{user, has_credential}</code>、条目未过审不可点赞返回 409、非管理员审核接口 403 等），
+    修正断言后全部通过，<b>不构成产品缺陷</b>。
+  </div>
+
+  <h2>七、浏览器 UI 冒烟（20 条路由）</h2>
+  <p>通过浏览器代理逐页打开，检查主体内容渲染、关键交互控件是否存在、控制台是否有 error 级日志。</p>
+  <table>
+    <thead><tr><th style="width:26%">路由</th><th style="width:9%">结果</th><th>验证要点</th></tr></thead>
+    <tbody>
+      <tr><td class="mono">/</td><td><span class="tag pass">PASS</span></td><td>星图、航线模块、进度信息正常</td></tr>
+      <tr><td class="mono">/lab</td><td><span class="tag pass">PASS</span></td><td>3D 画布与视角预设按钮（等轴/前/侧/俯）可用</td></tr>
+      <tr><td class="mono">/parts</td><td><span class="tag pass">PASS</span></td><td>17 个配件卡片分组展示，搜索框可用</td></tr>
+      <tr><td class="mono">/sandbox</td><td><span class="tag pass">PASS</span></td><td>接线交互区正常</td></tr>
+      <tr><td class="mono">/terminal</td><td><span class="tag pass">PASS</span></td><td>命令输入框与快捷命令正常</td></tr>
+      <tr><td class="mono">/boss</td><td><span class="tag pass">PASS</span></td><td>关卡标题、答题进度、选项与徽章正常</td></tr>
+      <tr><td class="mono">/bugcatcher</td><td><span class="tag pass">PASS</span></td><td>故障机队列、排查步骤、根因选项正常</td></tr>
+      <tr><td class="mono">/mentor</td><td><span class="tag pass">PASS</span></td><td>提问输入框与建议问题正常</td></tr>
+      <tr><td class="mono">/pidlab</td><td><span class="tag pass">PASS</span></td><td>Kp/Ki/Kd 滑块与仿真按钮正常</td></tr>
+      <tr><td class="mono">/mission</td><td><span class="tag pass">PASS</span></td><td>巡检点列表与航线地图正常</td></tr>
+      <tr><td class="mono">/webusb</td><td><span class="tag pass">PASS</span></td><td>6 步流程与 4 项安全预检正常</td></tr>
+      <tr><td class="mono">/workshop</td><td><span class="tag pass">PASS</span></td><td>创作工坊草稿列表与新建按钮正常</td></tr>
+      <tr><td class="mono">/route/:routeId</td><td><span class="tag pass">PASS</span></td><td>进入 /route/hardware，33 个关卡按难度排序</td></tr>
+      <tr><td class="mono">/review</td><td><span class="tag pass">PASS</span></td><td>复盘中心、错题本、黑匣子回放列表正常</td></tr>
+      <tr><td class="mono">/knowledge</td><td><span class="tag pass">PASS</span></td><td>知识库搜索与分类卡片正常</td></tr>
+      <tr><td class="mono">/pipeline</td><td><span class="tag pass">PASS</span></td><td>采集管道审核台与审核卡片正常</td></tr>
+      <tr><td class="mono">/interview</td><td><span class="tag pass">PASS</span></td><td>岗位选择、题量下拉、开始面试按钮正常</td></tr>
+      <tr><td class="mono">/interview/history</td><td><span class="tag pass">PASS</span></td><td>总分走势、维度均分、薄弱点、历史记录正常</td></tr>
+      <tr><td class="mono">/community</td><td><span class="tag pass">PASS</span></td><td>题目广场、我的发布、发布入口、排行榜正常</td></tr>
+      <tr><td class="mono">/rooms/:roomId</td><td><span class="tag pass">PASS</span></td><td>实测房间 rm_08181bbd：参与者 1/8、等待开局正常</td></tr>
+    </tbody>
+  </table>
+  <p>未出现“后端服务未连接”提示条（<code>SYSTEM READY</code>），页面间导航与懒加载模块（Lab/PartsLibrary）均正常。</p>
+
+  <h2>八、问题、风险与改进建议</h2>
+  <table>
+    <thead><tr><th style="width:7%">编号</th><th style="width:11%">级别</th><th style="width:34%">现象</th><th>结论与建议</th></tr></thead>
+    <tbody>
+      <tr>
+        <td>O1</td><td><span class="tag warn">环境</span></td>
+        <td>后端 <code>.venv</code> 初始未安装 pytest / httpx，<code>pytest</code> 无法启动</td>
+        <td>已按 <code>requirements-dev.txt</code> 补装（pytest 9.2.0、httpx 0.28.1）。建议 CI/本地引导脚本统一执行 dev 依赖安装，避免“测试不可运行”。</td>
+      </tr>
+      <tr>
+        <td>O2</td><td><span class="tag warn">观察</span></td>
+        <td>首轮 UI 冒烟在 /interview/history、/community 控制台出现 1 次 <code>ERR_CONNECTION_REFUSED</code>(127.0.0.1:8000)</td>
+        <td>随后复查 /health 正常，复测 20 条路由全部无该错误，判定为瞬时连接失败而非功能缺陷。建议前端 API 层增加 1–2 次指数退避重试，首屏更稳。</td>
+      </tr>
+      <tr>
+        <td>O3</td><td><span class="tag warn">观察</span></td>
+        <td>面试作答后响应中 <code>turn_index</code> 仍为 0，并返回同一道题（<code>turns</code> 已增加）</td>
+        <td>与后端状态机定义一致（索引表示当前待答位置），前端以 turns 计轮次。建议在接口文档中明确 turn_index 语义，避免歧义。</td>
+      </tr>
+      <tr>
+        <td>R4</td><td><span class="tag warn">依赖</span></td>
+        <td>pytest 输出 1 条 <code>StarletteDeprecationWarning</code>：TestClient 使用 httpx 已弃用，提示改用 httpx2</td>
+        <td>不影响结果，属未来兼容性提示。建议在后续升级 FastAPI/Starlette 时同步切换测试客户端依赖。</td>
+      </tr>
+      <tr>
+        <td>R5</td><td><span class="tag warn">前端</span></td>
+        <td>测试与浏览器控制台出现 React Router v7 future flag 警告（v7_startTransition / v7_relativeSplatPath）</td>
+        <td>非错误。建议升级 react-router 前先开启 future flags 验证行为，降低升级风险。</td>
+      </tr>
+      <tr>
+        <td>A1</td><td><span class="tag warn">能力</span></td>
+        <td>LLM 在线链路（真实 API Key）未纳入本次验证</td>
+        <td>pytest 以离线桩覆盖打分/降级逻辑；线上导师接口 1.2–1.9s 返回兜底答案。建议在预发环境用真实 Key 做一次端到端联调。</td>
+      </tr>
+      <tr>
+        <td>A2</td><td><span class="tag warn">自动化</span></td>
+        <td>UI 冒烟依赖浏览器代理人工式执行，未纳入 CI</td>
+        <td>建议将本次 20 条路由的检查固化为 Playwright E2E（含 3D 页面 DOM 断言），纳入流水线回归。</td>
+      </tr>
+    </tbody>
+  </table>
+
+  <h2>九、复现命令</h2>
+  <pre># 1) 启动后端（f:\aliyun\backend）
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+
+# 2) 启动前端（f:\aliyun\dfsils-web）
+npm run dev            # http://localhost:5173
+
+# 3) 后端全量测试
+cd f:\aliyun\backend
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+.\.venv\Scripts\python.exe -m pytest -q
+
+# 4) 前端类型检查与全量测试
+cd f:\aliyun\dfsils-web
+npx tsc --noEmit
+npx vitest run
+
+# 5) 服务健康检查
+curl http://127.0.0.1:8000/health
+
+# 6) 线上 API 冒烟（36 项，脚本位于临时目录，不进入仓库）
+python %TEMP%\dfsils_live_smoke.py</pre>
+
+  <h2>十、测试结论</h2>
+  <ul>
+    <li>后端 21 个测试模块 <b>224/224 通过</b>，核心业务状态机、权限、防刷分与脱敏逻辑均符合预期。</li>
+    <li>前端 26 个测试文件 <b>184/184 通过</b>，TypeScript 零错误，页面交互与 API 封装行为一致。</li>
+    <li>运行中服务的 <b>36 项真实接口链路</b>全部通过，说明开发态部署（FastAPI + SQLite + Vite 代理配置）可正常协同。</li>
+    <li><b>20 条前端路由</b>全部渲染正常，无阻断级报错，3D 懒加载模块可正常加载。</li>
+    <li>综合判定：<b>本次全量功能测试通过，具备继续迭代/进入下一阶段的条件</b>；建议优先处理 O1（测试依赖安装）与 A2（E2E 纳入 CI）。</li>
+  </ul>
+
+  <footer>
+    报告生成于 2026-11-02 · 数据来源：pytest / vitest / tsc 实跑输出、httpx 线上冒烟脚本、浏览器路由检查<br />
+    相关文档：DFSILS-详细设计开发文档.md · 源码：f:\aliyun\backend · f:\aliyun\dfsils-web
+  </footer>
+</div>
+</body>
+</html>

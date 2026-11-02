@@ -1,0 +1,180 @@
+{
+  "version": 1,
+  "description": "P2 检索评测集：覆盖 seed 的 6 个知识点，24 条正样本 + 4 条负样本。正样本标注期望命中的 node_key，负样本期望阈值以下正确拒答。",
+  "questions": [
+    {
+      "id": "q01",
+      "query": "无刷电机 KV 值越大代表什么",
+      "expected_node_keys": ["hardware/motor/brushless"],
+      "note": "参数含义"
+    },
+    {
+      "id": "q02",
+      "query": "想让无刷电机反转，对调两根相线就行吗",
+      "expected_node_keys": ["hardware/motor/brushless"],
+      "note": "接线操作"
+    },
+    {
+      "id": "q03",
+      "query": "大桨配高 KV 电机会有什么风险",
+      "expected_node_keys": ["hardware/motor/brushless"],
+      "note": "选型风险"
+    },
+    {
+      "id": "q04",
+      "query": "无刷电机换相原理 PWM 三相绕组",
+      "expected_node_keys": ["hardware/motor/brushless"],
+      "note": "工作原理"
+    },
+    {
+      "id": "q05",
+      "query": "TELEM2 7Pin 的 Pin2 是什么定义",
+      "expected_node_keys": ["hardware/flight-controller/cuav-pixhawk"],
+      "note": "接口定义"
+    },
+    {
+      "id": "q06",
+      "query": "TELEM2 的 TX 应该接 FTDI 的哪一脚",
+      "expected_node_keys": ["hardware/flight-controller/cuav-pixhawk"],
+      "note": "交叉接线"
+    },
+    {
+      "id": "q07",
+      "query": "FT232RL 跳线拨到 3.3V 还是 5V",
+      "expected_node_keys": [
+        "hardware/flight-controller/cuav-pixhawk",
+        "protocol/serial/ftdi-uart"
+      ],
+      "note": "电平保护，两篇均含相关内容"
+    },
+    {
+      "id": "q08",
+      "query": "飞控串口连不上地面站，按什么顺序排查",
+      "expected_node_keys": [
+        "protocol/serial/ftdi-uart",
+        "hardware/flight-controller/cuav-pixhawk"
+      ],
+      "note": "排障流程"
+    },
+    {
+      "id": "q09",
+      "query": "RTK 相比普通 GPS 精度提升到什么级别",
+      "expected_node_keys": ["hardware/sensor/gps-rtk"],
+      "note": "概念对比"
+    },
+    {
+      "id": "q10",
+      "query": "GPS 天线朝上，要远离电源线和图传天线吗",
+      "expected_node_keys": ["hardware/sensor/gps-rtk"],
+      "note": "安装要点"
+    },
+    {
+      "id": "q11",
+      "query": "双天线 GPS 的两根天线间距越大航向越稳吗",
+      "expected_node_keys": ["hardware/sensor/gps-rtk"],
+      "note": "基线原理"
+    },
+    {
+      "id": "q12",
+      "query": "RTK 需要基站或网络账号，否则只有普通 GPS 精度",
+      "expected_node_keys": ["hardware/sensor/gps-rtk"],
+      "note": "配置前提"
+    },
+    {
+      "id": "q13",
+      "query": "UART 的 TX RX 为什么要交叉并共地",
+      "expected_node_keys": ["protocol/serial/ftdi-uart"],
+      "note": "物理层"
+    },
+    {
+      "id": "q14",
+      "query": "USB 转串口能识别 COM 口但收不到任何数据",
+      "expected_node_keys": ["protocol/serial/ftdi-uart"],
+      "note": "故障现象"
+    },
+    {
+      "id": "q15",
+      "query": "串口回环测试怎么短接 TX 与 RX",
+      "expected_node_keys": ["protocol/serial/ftdi-uart"],
+      "note": "自测方法"
+    },
+    {
+      "id": "q16",
+      "query": "飞控和 GPS 的串口是 3.3V 电平吗",
+      "expected_node_keys": ["protocol/serial/ftdi-uart"],
+      "note": "电平参数"
+    },
+    {
+      "id": "q17",
+      "query": "4G 数传相比 915MHz 点对点电台的优势",
+      "expected_node_keys": ["protocol/link/4g-telemetry"],
+      "note": "链路选型"
+    },
+    {
+      "id": "q18",
+      "query": "机载 4G 和地面站都在 NAT 后面，需要中转服务器吗",
+      "expected_node_keys": ["protocol/link/4g-telemetry"],
+      "note": "组网方式"
+    },
+    {
+      "id": "q19",
+      "query": "4G 天线和 GPS 天线为什么要保持距离",
+      "expected_node_keys": ["protocol/link/4g-telemetry"],
+      "note": "天线布置"
+    },
+    {
+      "id": "q20",
+      "query": "4G 链路延迟高、UDP 丢包，怎么定位",
+      "expected_node_keys": ["protocol/link/4g-telemetry"],
+      "note": "现场排障"
+    },
+    {
+      "id": "q21",
+      "query": "PX4 参数命名为什么全大写并带下划线前缀",
+      "expected_node_keys": ["code/px4/parameter-system"],
+      "note": "命名体系"
+    },
+    {
+      "id": "q22",
+      "query": "PX4 参数修改后需要重启飞控才生效吗",
+      "expected_node_keys": ["code/px4/parameter-system"],
+      "note": "生效时机"
+    },
+    {
+      "id": "q23",
+      "query": "多旋翼调参为什么必须先做机架和传感器校准",
+      "expected_node_keys": ["code/px4/parameter-system"],
+      "note": "调参顺序"
+    },
+    {
+      "id": "q24",
+      "query": "姿态响应偏软、风扰下抖动，PX4 参数怎么查",
+      "expected_node_keys": ["code/px4/parameter-system"],
+      "note": "姿态调参"
+    },
+    {
+      "id": "q25",
+      "query": "区块链共识机制需要节点投票来确认交易吗",
+      "expected_node_keys": [],
+      "note": "负样本：知识库无相关内容"
+    },
+    {
+      "id": "q26",
+      "query": "汽车发动机涡轮增压多久保养一次",
+      "expected_node_keys": [],
+      "note": "负样本：跨领域问题"
+    },
+    {
+      "id": "q27",
+      "query": "Python 列表排序的时间复杂度是多少",
+      "expected_node_keys": [],
+      "note": "负样本：编程语言问题"
+    },
+    {
+      "id": "q28",
+      "query": "今天上海的天气怎么样，适合飞行吗",
+      "expected_node_keys": [],
+      "note": "负样本：实时天气查询"
+    }
+  ]
+}

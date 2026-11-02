@@ -1,0 +1,112 @@
+﻿node_id,标题,分类,难度,视频链接,备注
+kn_p_9eaeb731ebae,Additional Tips,CODE,1,,暂无可靠对应视频，保持图文
+kn_p_61b146983a72,Developing PX4 Firmware,CODE,1,https://www.youtube.com/watch?v=OtValQdAdrU&t=0,💻 Setting up your PX4 development environment on Linux — Getting Started with Drone Development · PX4 Autopilot - Open Source Flight Control.
+kn_p_234016024771,Fixed-wing Configuration,CODE,1,https://www.youtube.com/watch?v=e7RNmT8x3GM&t=13,"Fixed-wing Control API - Silvan Fuhrer, PX4 · PX4 Autopilot - Open Source Flight Control."
+kn_p_7cff0b65b76c,Further Information,CODE,1,,暂无可靠对应视频，保持图文
+kn_p_5da4b39f938b,MindRacer BNF & RTF,CODE,1,,暂无可靠对应视频，保持图文
+kn_p_5e866ea6ea46,Operational Notes,CODE,1,,暂无可靠对应视频，保持图文
+kn_p_2329474f6765,PX4 Simulation QuickStart,CODE,1,https://www.youtube.com/watch?v=sZbJOSk8Cc4&t=30,PX4 SITL Simulation with WSL on Windows | Ultimate Easy 2025 Guide From 0 to 100 · Alireza Ghaderi
+kn_p_d83839afd7a1,See Also,CODE,1,,暂无可靠对应视频，保持图文
+kn_p_c64131b6556e,Complete Vehicles (Multicopter),CODE,2,,暂无可靠对应视频，保持图文
+kn_p_31257fe2356a,Descend Mode (Multicopter),CODE,2,,暂无可靠对应视频，保持图文
+kn_p_74a61e258cb6,DroneBlocks DEXI 5,CODE,2,https://www.youtube.com/watch?v=Y6fmxYfSjlI&t=297,"Introducing the DEXI PX4 Developer Kit, by ARK Electronics, DroneBlocks and Momentum Drones · PX4 Autopilot - Open Source Flight Control."
+kn_p_7598a2246175,Failsafe,CODE,2,https://www.youtube.com/watch?v=guH0CcgBnMc&t=14,PX4 failsafe testing using MAVSDK — PX4 Developer Summit Virtual 2020 · PX4 Autopilot - Open Source Flight Control.
+kn_p_d7fc654449c4,Hold Mode (Multicopter),CODE,2,https://www.youtube.com/watch?v=-aGvAv5RuOQ&t=88,"TESTING STABILIZE, LOITER, ALTITUDE HOLD, LAND flight mode | PIXHAWK 2.4.8  | IMPOSSIBLE CREATIVITY · Impossible Creativity"
+kn_p_ecd794283053,Jerk-limited Type Trajectory for Multicopters,CODE,2,https://www.youtube.com/watch?v=b6y_3JvGFJo&t=9,"RSS 2021, Spotlight Talk 24: Jerk-limited Real-time Trajectory Generation with Arbitrary Target... · Robotics Science and Systems"
+kn_p_eb213cd96111,Land Mode (Multicopter),CODE,2,https://www.youtube.com/watch?v=Hd0tmMh0Zs8&t=8,Testing PX4 land mode... a.k.a crash mode · 2AIM2
+kn_p_074849796ca2,Mission Command Timeouts,CODE,2,,暂无可靠对应视频，保持图文
+kn_p_362a472ffc95,Multicopter PID Tuning Guide (Manual/Advanced),CODE,2,https://www.youtube.com/watch?v=qj8vTO1eIHo&t=161,"Manual and Automatic PID Tuning Methods | Understanding PID Control, Part 6 · MATLAB"
+kn_p_1db9b7f7362b,PX4 Developer Kits,CODE,2,https://www.youtube.com/watch?v=Rs74gd4HWwA&t=21,What's Inside the PX4 Autonomy Developer Kit by ModalAI · PX4 Autopilot - Open Source Flight Control.
+kn_p_d87aabdf9950,Runtime Performance on Hardware,CODE,2,,暂无可靠对应视频，保持图文
+kn_p_0dcb9c17f78e,Safety Settings (Failsafe),CODE,2,https://www.youtube.com/watch?v=guH0CcgBnMc&t=14,PX4 failsafe testing using MAVSDK — PX4 Developer Summit Virtual 2020 · PX4 Autopilot - Open Source Flight Control.
+kn_p_5db8a73c3fd0,Support,CODE,2,,暂无可靠对应视频，保持图文
+kn_p_bd64cdcf66d9,Takeoff Mode (Multicopter),CODE,2,https://www.youtube.com/watch?v=Zljto-7mKTI&t=15,PX4 Auto Takeoff and Landing · PX4 Autopilot - Open Source Flight Control.
+kn_p_c46d771bccc4,Task Selection,CODE,2,https://www.youtube.com/watch?v=-dkQG8YLffc&t=106,"PX4 Flight Task Architecture Overview - Dennis Mannhart, Matthias Grob - PX4 Developer Summit 2019 · PX4 Autopilot - Open Source Flight Control."
+kn_p_91174c3fe8c4,Vision Target Estimator Deep Dive,CODE,2,,暂无可靠对应视频，保持图文
+kn_p_31f11fc28890,Altitude Cruise Mode (Multicopter),CODE,3,,暂无可靠对应视频，保持图文
+kn_p_e9ec033f4c56,Bias Estimation,CODE,3,https://www.youtube.com/watch?v=YpXjOSmcKXs&t=0,State Estimation Comparison PX4 1.15 vs. 1.14 · PX4 Autopilot - Open Source Flight Control.
+kn_p_92d389692e95,Development and Debugging Tips,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_d06dc168f280,Expected Plot Dashboards,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_ac60d9b88d43,Flight Modes (Multicopter),CODE,3,https://www.youtube.com/watch?v=U73jj-Jq0CQ&t=39,"Custom Flight Modes Using PX4 and ROS2 - Godfrey Nolan, RIIS LLC · PX4 Autopilot - Open Source Flight Control."
+kn_p_7f65f20cb4f1,Gazebo Classic Simulation,CODE,3,https://www.youtube.com/watch?v=sEKJBQGInx8&t=0,Gazebo Simulator running PX4 Quad · PX4 Autopilot - Open Source Flight Control.
+kn_p_56112ca1d5ce,Initiating a Precision Landing,CODE,3,https://www.youtube.com/watch?v=snCzr_mGwtE&t=16,Precision Landing with PX4 · RIIS LLC
+kn_p_077a0fba913a,Installing the image on the Companion Computer,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_038d09ee642b,Log Analysis & Troubleshooting,CODE,3,https://www.youtube.com/watch?v=K5uEdph2mmI&t=254,PX4 Log Analysis Tips for DEXI Drone · DroneBlocks
+kn_p_fb7f3b45d8ce,MAVLink Messages,CODE,3,https://www.youtube.com/watch?v=qfDGdgIAU5g&t=20,"PX4 and the art of Custom MAVLink Messages - Hamish Willee, Auterion · PX4 Autopilot - Open Source Flight Control."
+kn_p_137ce05bb7a1,Main Input Feeds,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_ceb205af0663,Manual/Stabilized Mode (Multicopter),CODE,3,https://www.youtube.com/watch?v=rb_Uc3eTbFU&t=6,Manual flight of PX4FMU on PX4IOAR · PX4 Autopilot - Open Source Flight Control.
+kn_p_c93de3491d30,Mission Feasibility Checks,CODE,3,https://www.youtube.com/watch?v=0d23O_RUOmI&t=20,"📖 ""Getting Started"" guide for QGroundControl (Planning a Mission) · PX4 Autopilot - Open Source Flight Control."
+kn_p_a9c08134ad94,Mission Mode (Multicopter),CODE,3,https://www.youtube.com/watch?v=0d23O_RUOmI&t=20,"📖 ""Getting Started"" guide for QGroundControl (Planning a Mission) · PX4 Autopilot - Open Source Flight Control."
+kn_p_8991ed591afc,Moving-target Mode (experimental),CODE,3,https://www.youtube.com/watch?v=C1Jy3ln028M&t=0,PX4 Follow Target - Yaw setpoint as 'Position Setpoint - Target' · Junuhunu Productions
+kn_p_d0df8b7740df,Noise,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_234fd838288e,Noise parameter tuning,CODE,3,https://www.youtube.com/watch?v=Yzhjlo5FnCU&t=204,"Controllers Auto-tuning for Multirotors and Fixed-wing Vehicles - Mathieu Bresciani, Auterion · PX4 Autopilot - Open Source Flight Control."
+kn_p_b4f2850c59d7,PX4 Autopilot User Guide,CODE,3,https://www.youtube.com/watch?v=91VGmdSlbo4&t=0,PX4 Autopilot Setup Tutorial Preview · PX4 Autopilot - Open Source Flight Control.
+px4_01,PX4 参数体系与调参,CODE,3,https://www.youtube.com/watch?v=jxqWg7s5jv8&t=521,PX4 Ultimate Tuning Guide - Part 1: Setup · Chris Rosser
+kn_p_d7520ca36503,Plotting Obstacle Distance and Minimum Distance in Real-Time,CODE,3,https://www.youtube.com/watch?v=fPxtToPW31Q&t=0,"Pixhawk Collision Prevention in PX4 SETUP with a Rangefinder, just a few params! · Savage Robots"
+kn_p_9b384ce66c33,Position Mode (Multicopter),CODE,3,https://www.youtube.com/watch?v=5Ij5Hg59s3A&t=8,"PX4 Ultimate Tuning Guide: Part 5 Position Controller, Kinematics, Autonomous Navigation · Chris Rosser"
+kn_p_046617f55a37,Precision Landing,CODE,3,https://www.youtube.com/watch?v=ykVh8xER_1s&t=8,Precision Landing with PX4 and ROS 2 using Aruco Markers · PX4 Autopilot - Open Source Flight Control.
+kn_p_c5b0302d3d67,Return Mode (Multicopter),CODE,3,https://www.youtube.com/watch?v=MH5J9z_2Dno&t=14,"Lecture 10 | PX4 Flight Modes & Radio Switch Setup | Position, Hold & Return · Adaptive AgroTech"
+kn_p_917a9bce438d,SD Cards (Removable Memory),CODE,3,https://www.youtube.com/watch?v=p0WAPgaa7Rs&t=0,Customize PX4 Data logging on SD Card using new Logger Module and analyze with PyuLog · Alireza Ghaderi
+kn_p_8874047d7bc2,Sensor Fusion Selection,CODE,3,https://www.youtube.com/watch?v=6qV3YjFppuc&t=9,"Understanding Sensor Fusion and Tracking, Part 1: What Is Sensor Fusion? · MATLAB"
+kn_p_f3731aa0e227,Throw Launch (Multicopter),CODE,3,https://www.youtube.com/watch?v=J79zT6G878k&t=18,"Throw Your Drone Out of the Window! - Michał Barciś, Technology Innovation Institute · PX4 Autopilot - Open Source Flight Control."
+kn_p_3ace99d5139a,Vision Target Estimator (VTE),CODE,3,,暂无可靠对应视频，保持图文
+kn_p_bb73909e11f5,What Else Do You Need,CODE,3,,暂无可靠对应视频，保持图文
+kn_p_db65aa91f7a5,Multicopter-Specific Features,HARDWARE,1,,暂无可靠对应视频，保持图文
+kn_p_941caecbfa0c,Multicopters,HARDWARE,1,https://www.youtube.com/watch?v=AWzlUBKaMnY&t=0,"Multicopter 101: From Design To Flight With PX4 - Matthias Grob, Auterion · PX4 Autopilot - Open Source Flight Control."
+kn_p_b452fa62e600,Position Loss/Safety,HARDWARE,1,,暂无可靠对应视频，保持图文
+kn_p_728c9e8ba1bf,See Also,HARDWARE,1,,暂无可靠对应视频，保持图文
+kn_p_97dd854e4687,Altitude Mode (Multicopter),HARDWARE,2,https://www.youtube.com/watch?v=MH5J9z_2Dno&t=62,"Lecture 10 | PX4 Flight Modes & Radio Switch Setup | Position, Hold & Return · Adaptive AgroTech"
+gps_01,GPS / RTK 天线,HARDWARE,2,https://www.youtube.com/watch?v=en_a5XBx2vU&t=16,u-blox & PX4 RTK integration on M8P · PX4 Autopilot - Open Source Flight Control.
+kn_p_31399380f94c,IR Beacon Scaling,HARDWARE,2,,暂无可靠对应视频，保持图文
+kn_p_b320a9924ebd,ModalAI Starling 2,HARDWARE,2,https://www.youtube.com/watch?v=Rs74gd4HWwA&t=37,What's Inside the PX4 Autonomy Developer Kit by ModalAI · PX4 Autopilot - Open Source Flight Control.
+kn_p_d073ddb007d5,Pixhawk 6C,HARDWARE,2,https://www.youtube.com/watch?v=cAlAWe4NLzg&t=0,Lecture 06: Pixhawk 6C firmware setup and Holybro X500 V2 airframe configuration · Adaptive AgroTech
+kn_p_9e7be267b8e6,Sensor Setup and Calibration,HARDWARE,2,https://www.youtube.com/watch?v=91VGmdSlbo4&t=75,PX4 Autopilot Setup Tutorial Preview · PX4 Autopilot - Open Source Flight Control.
+kn_p_9f408fe9285b,Static Pressure Buildup,HARDWARE,2,,暂无可靠对应视频，保持图文
+kn_p_523d2a369105,Terrain Following/Holding,HARDWARE,2,https://www.youtube.com/watch?v=VAVkJbChrxI&t=2,Terrain following demo video · PX4 Autopilot - Open Source Flight Control.
+kn_p_6bf077c2de92,When the State Follows Per-Sample Jitter,HARDWARE,2,,暂无可靠对应视频，保持图文
+motor_01,无刷电机,HARDWARE,2,https://www.youtube.com/watch?v=drf3nycn3aY&t=0,无刷电机！电机中的高端货，原理反而更简单！ · 爱上半导体
+kn_p_30d9aa18429d,Algorithm Description,HARDWARE,3,https://www.youtube.com/watch?v=k2_xxLZEQb0&t=0,PX4-Avoidance / Risk based Speed Up Algorithm · Dongoo Lee
+kn_p_cb654f416506,Assembling a Multicopter,HARDWARE,3,https://www.youtube.com/watch?v=mNsxkGMAofc&t=0,⚙️ Assembly Tutorial—Holybro X500 Kit · PX4 Autopilot - Open Source Flight Control.
+kn_p_56b8ed13d659,Attitude Controller,HARDWARE,3,https://www.youtube.com/watch?v=a1A87Zya_NU&t=0,Attitude controller updated with MATLAB/Simulink (more aggressive maneuvering) · FALCON_Lab
+kn_p_ebd7d98e24e3,Balancing Process and Observation Noise,HARDWARE,3,,暂无可靠对应视频，保持图文
+kn_p_da3383ac2060,CP_GUIDE_ANG Guidance Tuning,HARDWARE,3,,暂无可靠对应视频，保持图文
+kn_p_7c5727520038,Collision Prevention,HARDWARE,3,https://www.youtube.com/watch?v=fPxtToPW31Q&t=2,"Pixhawk Collision Prevention in PX4 SETUP with a Rangefinder, just a few params! · Savage Robots"
+kn_p_02df961fa72c,ESCs & Motors,HARDWARE,3,https://www.youtube.com/watch?v=J_pLCGmSW2c&t=65,"Quad build, Series 6: Installing the motors, ESCs and wiring for power · Painless360"
+kn_p_3dd18949cf92,Expected Plot Dashboards,HARDWARE,3,,暂无可靠对应视频，保持图文
+kn_p_8716d6354a97,Follow-me with MAVSDK,HARDWARE,3,https://www.youtube.com/watch?v=T1orxSyqDzI&t=93,Extending MAVSDK with new features — PX4 Developer Summit Virtual 2020 · PX4 Autopilot - Open Source Flight Control.
+kn_p_c90f0b50202d,Ground Control Stations,HARDWARE,3,https://www.youtube.com/watch?v=q7g02kvfJoU&t=13,How Ground Control Stations Talk with Drones · The Drone Dojo
+kn_p_4cb58094711b,Holybro X500 V2 + Pixhawk 6C (PX4 Dev Kit),HARDWARE,3,https://www.youtube.com/watch?v=mNsxkGMAofc&t=46,⚙️ Assembly Tutorial—Holybro X500 Kit · PX4 Autopilot - Open Source Flight Control.
+kn_p_cf2b5977de27,Land Detector Configuration,HARDWARE,3,https://www.youtube.com/watch?v=lToiSZ_W6_A&t=11,[🥇PX4 Tuning Series 7] Land Detector Configuration: An Essential Guide to Finishing a Perfect Flight · QUAD 드론 연구소
+kn_p_5cea5864e73e,MC Filter Tuning & Control Latency,HARDWARE,3,https://www.youtube.com/watch?v=PQOXJpstZx4&t=79,PX4 Ultimate Tuning Guide - Part 2: Gyro Filtering · Chris Rosser
+kn_p_746c7f9071f5,Multicopter Configuration,HARDWARE,3,https://www.youtube.com/watch?v=Z5Pyqymt-Ic&t=842,PX4 Flight Controller Setup in QGroundControl · Bent Sprocket Tech
+kn_p_3ce3147a6b28,Multicopter Racer Setup,HARDWARE,3,https://www.youtube.com/watch?v=91VGmdSlbo4&t=273,PX4 Autopilot Setup Tutorial Preview · PX4 Autopilot - Open Source Flight Control.
+kn_p_66cd3eb8ad24,PX4 Vision Autonomy Development Kit,HARDWARE,3,https://www.youtube.com/watch?v=Rs74gd4HWwA&t=21,What's Inside the PX4 Autonomy Developer Kit by ModalAI · PX4 Autopilot - Open Source Flight Control.
+kn_p_696311f53603,Power Distribution Board (PDB),HARDWARE,3,https://www.youtube.com/watch?v=rnNe3bSDseQ&t=10,DIS4C-G27 | APM PX4 4 Channel quadcopter power distribution board PDB · 𝐌𝐄𝐆𝐀𝐓𝐑𝐎𝐍𝐈𝐂𝐒
+kn_p_b31de26c01c0,Process Noise: Variance Rates,HARDWARE,3,,暂无可靠对应视频，保持图文
+fc_01,飞控（CUAV / Pixhawk）,HARDWARE,3,https://www.youtube.com/watch?v=EwIJKjR73OM&t=165,CUAV Pixhawk V6X Autopilot Unboxing and Introduction · 张朋
+kn_p_dbccfc6d8f4a,Known Issues,PROTOCOL,1,,暂无可靠对应视频，保持图文
+kn_p_9f948c75813c,Set Limits using MAVLink,PROTOCOL,1,https://www.youtube.com/watch?v=GXt-eXJ9vfg&t=990,Controlling MAVLink drones with MAVSDK - Jonas Vautherin - PX4 Developer Summit 2019 · PX4 Autopilot - Open Source Flight Control.（第 990 秒起为代码演示：通过 MAVSDK 发送 MAVLink 控制指令；该片未直接演示 SET_VELOCITY_LIMITS）
+kn_p_1eb81b3c3bd3,Summary,PROTOCOL,1,,暂无可靠对应视频，保持图文
+kn_p_c48067648a02,Development and Debugging Tips,PROTOCOL,2,,暂无可靠对应视频，保持图文
+kn_p_0dcdd647585c,Expected Plot Dashboards,PROTOCOL,2,,暂无可靠对应视频，保持图文
+kn_p_25e71e712156,FAQ,PROTOCOL,2,https://www.youtube.com/watch?v=e9K8nbTHnH4&t=61,How To AutoTune Pixhawk PX4 & Lessons From the Field · Dennis Baldwin
+kn_p_be1f8ace304b,Gain compression,PROTOCOL,2,,暂无可靠对应视频，保持图文
+kn_p_8df96201f40a,Multicopter Setpoint Tuning (Trajectory Generator),PROTOCOL,2,https://www.youtube.com/watch?v=96NNa0ZIVIU&t=56,[🥇All About PX4 Tuning] 6. Trajectory Generator and Setpoint Tuning: The Art of Control and Fligh... · QUAD 드론 연구소
+kn_p_5cad59fdab1f,Throw Launch,PROTOCOL,2,https://www.youtube.com/watch?v=J79zT6G878k&t=18,"Throw Your Drone Out of the Window! - Michał Barciś, Technology Innovation Institute · PX4 Autopilot - Open Source Flight Control."
+serial_01,串口与 FT232RL 转接,PROTOCOL,2,https://www.youtube.com/watch?v=GjPqLzUrjvY&t=8,FTDI FT232RL USB轉RS485/RS422 · Panda Go
+link_01,4G/5G 数传与组网,PROTOCOL,3,https://www.youtube.com/watch?v=JB9CG-X0R0Q&t=0,4G LTE 群組無人機系統 · 自動化無人載具實驗室NFU Dep.Automation
+kn_p_18ba7aa52aea,Acro Mode (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=9GLf60lMtXI&t=0,NXP movr Pixhawk Drone ACRO Flight · quadmovr
+kn_p_afc06e361401,Auto-tuning (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=Yzhjlo5FnCU&t=21,"Controllers Auto-tuning for Multirotors and Fixed-wing Vehicles - Mathieu Bresciani, Auterion · PX4 Autopilot - Open Source Flight Control."
+kn_p_d153c20203ae,Basic Concepts,PROTOCOL,3,,暂无可靠对应视频，保持图文
+kn_p_9dcbb2001ee9,Basic Flying (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=5uCAC2FNUlA&t=0,PX4 Quadcopter Tutorial · Simon Wilks
+kn_p_dbf5dd7ef0ac,Bias Initialization Design,PROTOCOL,3,,暂无可靠对应视频，保持图文
+kn_p_e915338de7ab,Drone oscillates when performing the pre-tuning test,PROTOCOL,3,https://www.youtube.com/watch?v=ww9VDIczgqM&t=1707,Tuning My PX4 Drone in QGroundControl · Bent Sprocket Tech
+kn_p_b93935e56914,Follow-Me Mode (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=rYYso87cmxA&t=933,"Make a Drone Follow you Around, How Hard can it De? - Junwoo Hwang, Dronecode Foundation · PX4 Autopilot - Open Source Flight Control."
+kn_p_3cbbe63f17e5,Low-pass Filter,PROTOCOL,3,,暂无可靠对应视频，保持图文
+kn_p_aa6d67f33273,Multicopter PID Tuning Guide (Manual/Basic),PROTOCOL,3,https://www.youtube.com/watch?v=8nWW17ZDOYQ&t=1063,PX4 Ultimate Tuning Guide: Part 3 The Rate PID Controller · Chris Rosser
+kn_p_f1fe0b1ed3b6,Orbit (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=43hIKTevzhI&t=399,"Adding Yaw Offsets in Orbit Flight Mode - Godfrey Nolan, RIIS LLC · PX4 Autopilot - Open Source Flight Control."
+kn_p_7230156fee3c,Position Slow Mode (Multicopter),PROTOCOL,3,https://www.youtube.com/watch?v=5Ij5Hg59s3A&t=8,"PX4 Ultimate Tuning Guide: Part 5 Position Controller, Kinematics, Autonomous Navigation · Chris Rosser"
+kn_p_06b2535dacb3,Rate Controller,PROTOCOL,3,https://www.youtube.com/watch?v=8nWW17ZDOYQ&t=8,PX4 Ultimate Tuning Guide: Part 3 The Rate PID Controller · Chris Rosser
+kn_p_14db88e0204e,Serial Port GNSS Modules,PROTOCOL,3,https://www.youtube.com/watch?v=ekGv0s9UINE&t=30,"PX4 Integration and the Role of Secure GNSS - Gustavo Lopez & Seppe Geuens, Septentrio · PX4 Autopilot - Open Source Flight Control."
+kn_p_4d15050e9a88,Telemetry Radios (Optional),PROTOCOL,3,https://www.youtube.com/watch?v=VakhFXMNp98&t=11,Modern PixHawk Telemetry Radios: Options for telemetry and setup tips · Painless360
+kn_p_3e25852c2071,Time Alignment,PROTOCOL,3,,暂无可靠对应视频，保持图文
