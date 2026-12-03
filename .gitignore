@@ -58,3 +58,24 @@ coverage/
 /_tools/
 /灵知探索队_初赛提交材料/
 /*.zip
+
+# 仓库根目录的比赛/实验临时产物：脚本、日志、结果与大图，不属于项目源码
+/*.sh
+/*.py
+/*.log
+/_backup_results_10ep.json
+/results_30ep.json
+/f50_30ep_report.txt
+/_screen_*.png
+/.commit_msg_tmp
+/.trae/
+/deploy/
+/参赛截图/
+/素材/
+# 根目录的备赛草稿与说明，正式文档只保留 README.md
+/qoder-*.md
+/deepseek_share_41.md
+/云端排障手册.md
+/作品帖-完整稿.md
+/阶段一执行清单.md
+/阶段二差异化策略.md
