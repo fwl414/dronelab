@@ -6,6 +6,18 @@
 - 后端 `backend`：FastAPI + SQLAlchemy 2 + SQLite（可切 PostgreSQL）+ WebSocket 联机对局
 - 设计文档：[docs/DFSILS/DFSILS-详细设计开发文档.md](docs/DFSILS/DFSILS-详细设计开发文档.md)
 
+## 界面预览
+
+| 首页 · 星图航线 | 3D 实验室 · 部件详情 |
+| --- | --- |
+| ![首页 · 星图航线](docs/screenshots/01-home-star-map.jpg) | ![3D 实验室 · 部件详情](docs/screenshots/02-lab-3d-parts.jpg) |
+| **数据流可视化** | **接线检查通过** |
+| ![数据流可视化](docs/screenshots/03-dataflow.jpg) | ![接线检查通过](docs/screenshots/04-wiring-check-pass.jpg) |
+| **接线短路告警** | **学习与练习 · 电源正负极** |
+| ![接线短路告警](docs/screenshots/05-wiring-short-warning.jpg) | ![学习与练习](docs/screenshots/06-learn-and-practice.jpg) |
+| **知识库检索** | **AI 导师（原文摘录 + 引用来源）** |
+| ![知识库检索](docs/screenshots/07-knowledge-base.jpg) | ![AI 导师](docs/screenshots/08-ai-tutor.jpg) |
+
 ## 目录结构
 
 ```text
@@ -30,6 +42,7 @@ aliyun/
 │   ├── requirements.txt        # 运行依赖
 │   └── requirements-dev.txt    # 测试依赖
 ├── docs/DFSILS/                # 设计文档与测试报告
+├── docs/screenshots/           # 界面预览截图
 └── scripts/dev.ps1             # 一键启动脚本
 ```
 
