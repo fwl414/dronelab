@@ -38,3 +38,18 @@ export const ROUTES: LearningRoute[] = [
 
 export const findRouteById = (id: string | undefined): LearningRoute | undefined =>
   ROUTES.find((route) => route.id === id);
+
+/** 排查链节点承载「现象 → 原因 → 处置」，不属于学习路线的练习关卡 */
+export const isTroubleshootingNode = (id: string): boolean =>
+  id.startsWith('symptom_') || id.startsWith('cause_') || id.startsWith('action_');
+
+/**
+ * 学习路线只收课程节点：
+ * 排查链、采集页（kn_p_ 前缀或纯哈希 nodeKey）都不算关卡。
+ */
+export const isCourseNode = (node: { id: string; nodeKey?: string }): boolean => {
+  if (isTroubleshootingNode(node.id)) return false;
+  if (node.id.startsWith('kn_p_')) return false;
+  if (node.nodeKey && !node.nodeKey.includes('/')) return false;
+  return true;
+};

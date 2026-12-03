@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, apiFetch, requestJson } from './http';
+import { isRuntimeFallback, runtimeFallback } from './demo';
 
 const fetchMock = vi.fn();
 
@@ -12,6 +13,7 @@ const errorResponse = (status: number) => ({
 
 beforeEach(() => {
   fetchMock.mockReset();
+  runtimeFallback.degraded = false;
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -52,12 +54,40 @@ describe('apiFetch 退避重试', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it('写请求最多尝试两次，避免重复提交', async () => {
+  it('GET 网络失败耗尽后降级为本地演示数据并标记降级', async () => {
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
-    await expect(
-      apiFetch('http://127.0.0.1:8000/api/community/entries', { method: 'POST' }, { baseDelayMs: 1 }),
-    ).rejects.toThrow('Failed to fetch');
+    const response = await apiFetch(
+      'http://127.0.0.1:8000/api/progress?user_id=u_demo',
+      {},
+      { baseDelayMs: 1 },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).toEqual([]);
+    expect(isRuntimeFallback()).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('降级后直接使用本地数据，不再发起网络请求', async () => {
+    runtimeFallback.degraded = true;
+
+    const response = await apiFetch('http://127.0.0.1:8000/api/knowledge');
+
+    expect(response.status).toBe(200);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('写请求最多尝试两次，之后返回本地兜底响应', async () => {
+    fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
+
+    const response = await apiFetch(
+      'http://127.0.0.1:8000/api/community/entries',
+      { method: 'POST' },
+      { baseDelayMs: 1 },
+    );
+
+    expect(response.status).toBe(501);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 

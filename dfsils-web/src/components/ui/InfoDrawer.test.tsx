@@ -49,6 +49,7 @@ const links = (overrides: Partial<KnowledgeLinks> = {}): KnowledgeLinks => ({
       hops: 2,
     },
   ],
+  related: [],
   ...overrides,
 });
 
@@ -89,6 +90,15 @@ describe('知识点抽屉的故障排查链', () => {
     await waitFor(() => expect(fetchKnowledgeLinks).toHaveBeenCalledWith('cause_1'));
   });
 
+  it('按 Esc 关闭抽屉', async () => {
+    render(<InfoDrawer />);
+    await waitFor(() => expect(fetchKnowledgeLinks).toHaveBeenCalled());
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(useAppStore.getState().activePartId).toBeNull();
+  });
+
   it('没有排查关系时不渲染该区块', async () => {
     vi.mocked(fetchKnowledgeLinks).mockResolvedValue({
       nodeId: 'sym_1',
@@ -96,6 +106,7 @@ describe('知识点抽屉的故障排查链', () => {
       symptoms: [],
       causes: [],
       actions: [],
+      related: [],
     });
 
     render(<InfoDrawer />);
@@ -112,5 +123,58 @@ describe('知识点抽屉的故障排查链', () => {
     await waitFor(() => expect(fetchKnowledgeLinks).toHaveBeenCalled());
     expect(await screen.findByText('现象：串口能打开但收不到数据的讲解正文。')).toBeInTheDocument();
     expect(screen.queryByText('故障排查链')).not.toBeInTheDocument();
+  });
+
+  it('离线模式下标注为部件简介，不冒充完整知识讲解', () => {
+    useAppStore.setState({ knowledgeSource: 'mock' });
+
+    render(<InfoDrawer />);
+
+    expect(
+      screen.getByText('离线部件简介 · 联网后显示完整知识讲解与随堂练习'),
+    ).toBeInTheDocument();
+    // 离线不请求排查链
+    expect(fetchKnowledgeLinks).not.toHaveBeenCalled();
+  });
+
+  it('原理知识点单独归入「相关原理」', async () => {
+    vi.mocked(fetchKnowledgeLinks).mockResolvedValue(
+      links({
+        related: [
+          {
+            nodeId: 'serial_01',
+            title: '串口与 FT232RL 转接',
+            category: 'PROTOCOL',
+            difficulty: 2,
+            hops: 1,
+          },
+        ],
+      }),
+    );
+
+    render(<InfoDrawer />);
+
+    expect(await screen.findByText('相关原理')).toBeInTheDocument();
+    expect(screen.getByText('串口与 FT232RL 转接')).toBeInTheDocument();
+    // 原理节点不能被算进现象 / 原因 / 处置的计数里
+    expect(screen.getByText('当前：现象')).toBeInTheDocument();
+  });
+
+  it('沿链路跳转后可以返回上一个知识点', async () => {
+    render(<InfoDrawer />);
+
+    fireEvent.click(await screen.findByText('原因：TX/RX 未交叉'));
+    expect(useAppStore.getState().activePartId).toBe('cause_1');
+
+    // 跳转后出现返回入口，并记录路径步数
+    const back = await screen.findByRole('button', { name: /返回：现象：串口能打开但收不到数据/ });
+    expect(screen.getByText('路径 2 步')).toBeInTheDocument();
+
+    fireEvent.click(back);
+
+    expect(useAppStore.getState().activePartId).toBe('sym_1');
+    await waitFor(() =>
+      expect(screen.queryByText('路径 2 步')).not.toBeInTheDocument(),
+    );
   });
 });

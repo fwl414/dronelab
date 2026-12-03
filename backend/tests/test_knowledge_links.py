@@ -4,7 +4,7 @@ import pytest
 
 from app.models import KnowledgeLink, KnowledgeNode
 from app.seed import SEED_LINKS, SEED_NODES
-from app.services.knowledge_links import resolve_links
+from app.services.knowledge_links import chain_overview, resolve_links, troubleshooting_for
 
 
 def _node(node_id: str, title: str, *, status: str = "PUBLISHED") -> KnowledgeNode:
@@ -88,6 +88,7 @@ def test_node_without_links_returns_empty_groups(chain):
         "symptoms": [],
         "causes": [],
         "actions": [],
+        "related": [],
     }
 
 
@@ -168,6 +169,86 @@ def test_seed_links_reference_seed_nodes_only():
 
     assert len(SEED_LINKS) == len({link["id"] for link in SEED_LINKS})
     for link in SEED_LINKS:
-        assert link["relation"] in {"SYMPTOM_CAUSE", "CAUSE_ACTION"}
+        assert link["relation"] in {"SYMPTOM_CAUSE", "CAUSE_ACTION", "RELATED"}
         assert link["from_id"] in node_ids
         assert link["to_id"] in node_ids
+
+
+def test_related_node_is_listed_separately(chain):
+    """原理知识点只出现在 related，不混进现象 / 原因 / 处置。"""
+    chain.add(_node("concept", "原理：串口电平"))
+    chain.add(
+        KnowledgeLink(id="r1", from_id="concept", to_id="cause_a", relation="RELATED")
+    )
+    chain.commit()
+
+    from_cause = resolve_links(chain, "cause_a")
+    from_concept = resolve_links(chain, "concept")
+
+    assert [item["id"] for item in from_cause["related"]] == ["concept"]
+    assert [item["id"] for item in from_cause["symptoms"]] == ["sym"]
+    assert [item["id"] for item in from_concept["related"]] == ["cause_a"]
+    # 原理节点本身没有角色
+    assert from_concept["roles"] == []
+
+
+def test_chain_overview_groups_causes_and_actions(chain):
+    chains = chain_overview(chain)
+
+    assert len(chains) == 1
+    assert chains[0]["symptom"]["id"] == "sym"
+    assert [item["id"] for item in chains[0]["causes"]] == ["cause_a", "cause_b"]
+    assert [item["id"] for item in chains[0]["causes"][0]["actions"]] == ["act_a"]
+    assert [item["id"] for item in chains[0]["causes"][1]["actions"]] == ["act_b"]
+
+
+def test_chain_overview_skips_unpublished_neighbors(chain):
+    chain.add(_node("act_gone", "处置：未发布", status="PENDING"))
+    chain.add(
+        KnowledgeLink(id="l9", from_id="cause_a", to_id="act_gone", relation="CAUSE_ACTION")
+    )
+    chain.commit()
+
+    chains = chain_overview(chain)
+
+    action_ids = [
+        action["id"]
+        for cause in chains[0]["causes"]
+        for action in cause["actions"]
+    ]
+    assert action_ids == ["act_a", "act_b"]
+
+
+def test_troubleshooting_for_returns_chain_without_related(chain):
+    chain.add(_node("concept", "原理：串口电平"))
+    chain.add(
+        KnowledgeLink(id="r1", from_id="concept", to_id="cause_a", relation="RELATED")
+    )
+    chain.commit()
+
+    hint = troubleshooting_for(chain, "cause_a")
+
+    assert hint is not None
+    assert [item["id"] for item in hint["symptoms"]] == ["sym"]
+    assert [item["id"] for item in hint["actions"]] == ["act_a"]
+    # 原理节点不进入排查建议
+    assert all(item["id"] != "concept" for item in hint["causes"])
+
+
+def test_troubleshooting_for_returns_none_without_chain(chain):
+    chain.add(_node("plain", "普通知识点"))
+    chain.commit()
+
+    assert troubleshooting_for(chain, "plain") is None
+    assert troubleshooting_for(chain, "missing_node") is None
+
+
+def test_chains_endpoint_returns_all_symptoms(client, chain):
+    response = client.get("/api/knowledge/link-chains")
+
+    assert response.status_code == 200
+    data = response.json()
+    assert data["total"] == 1
+    chain_payload = data["chains"][0]
+    assert chain_payload["symptom"]["id"] == "sym"
+    assert chain_payload["causes"][0]["actions"][0]["id"] == "act_a"

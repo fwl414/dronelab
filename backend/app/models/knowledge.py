@@ -6,11 +6,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
 
-# 故障排查关系：现象 → 原因 → 处置。
+# 故障排查关系：现象 → 原因 → 处置，另有 RELATED 用来挂原理知识点。
 # 库里只存单向边，查询时按两个方向展开，对使用者表现为双向链接。
 LINK_SYMPTOM_CAUSE = "SYMPTOM_CAUSE"
 LINK_CAUSE_ACTION = "CAUSE_ACTION"
-LINK_RELATIONS = (LINK_SYMPTOM_CAUSE, LINK_CAUSE_ACTION)
+LINK_RELATED = "RELATED"
+LINK_RELATIONS = (LINK_SYMPTOM_CAUSE, LINK_CAUSE_ACTION, LINK_RELATED)
 
 
 def utcnow() -> datetime:

@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookOpen,
   Braces,
   CheckCircle2,
   Eye,
@@ -9,6 +10,9 @@ import {
   Trash2,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { ROUTES, isCourseNode } from '../data/routes';
+import { useAppStore } from '../store/useAppStore';
 import {
   MAX_DRAFTS,
   OPTION_LABELS,
@@ -40,6 +44,11 @@ const formatTime = (iso: string): string => {
  * 草稿保存在当前浏览器 localStorage，不上传、不发布、不联机；支持 JSON 备份迁移。
  */
 export default function Workshop() {
+  const knowledgeNodes = useAppStore((s) => s.knowledgeNodes);
+  const setActivePartId = useAppStore((s) => s.setActivePartId);
+  const navigate = useNavigate();
+  const courseNodes = knowledgeNodes.filter((node) => node.nodeKey && isCourseNode(node));
+
   const [drafts, setDrafts] = useState<WorkshopDraft[]>(() => loadDrafts());
   const [selectedId, setSelectedId] = useState<string | null>(
     () => loadDrafts()[0]?.id ?? null,
@@ -52,6 +61,18 @@ export default function Workshop() {
 
   const selected = drafts.find((draft) => draft.id === selectedId) ?? null;
   const errors = selected ? validateDraft(selected) : [];
+  const linkedNode = selected?.nodeKey
+    ? knowledgeNodes.find((node) => node.nodeKey === selected.nodeKey)
+    : undefined;
+
+  // 自制题绑定知识点后，预览结束可直接跳到知识库关卡
+  const openLinkedNode = () => {
+    if (!linkedNode) return;
+    const route = ROUTES.find((item) => item.category === linkedNode.category);
+    if (!route) return;
+    setActivePartId(linkedNode.id);
+    navigate(`/route/${route.id}`);
+  };
 
   const apply = (next: WorkshopDraft[]) => {
     setDrafts(next);
@@ -433,6 +454,31 @@ export default function Workshop() {
                   />
                 </div>
 
+                <div>
+                  <label
+                    htmlFor="workshop-node"
+                    className="text-[11px] text-slate-400"
+                  >
+                    关联知识点（可选）
+                  </label>
+                  <select
+                    id="workshop-node"
+                    value={selected.nodeKey ?? ''}
+                    onChange={(event) => update({ nodeKey: event.target.value || null })}
+                    className="mt-1 w-full rounded-lg border border-line bg-slate-950/60 px-3 py-2 text-xs text-slate-200 outline-none focus:border-accent/50"
+                  >
+                    <option value="">不关联知识点</option>
+                    {courseNodes.map((node) => (
+                      <option key={node.nodeKey} value={node.nodeKey}>
+                        {node.title}
+                      </option>
+                    ))}
+                  </select>
+                  <p className="mt-1 text-[10px] text-slate-500">
+                    绑定后可在预览里跳到知识库，便于把自制题和课程内容对齐。
+                  </p>
+                </div>
+
                 <fieldset>
                   <legend className="text-[11px] text-slate-400">
                     选项与正确答案
@@ -539,6 +585,16 @@ export default function Workshop() {
                     <p className="mt-2 text-[11px] leading-5 text-slate-400">
                       场景：{selected.scenario}
                     </p>
+                  )}
+                  {linkedNode && (
+                    <button
+                      type="button"
+                      onClick={openLinkedNode}
+                      className="mt-2 flex items-center gap-1.5 rounded-md border border-accent/30 bg-accent/5 px-2 py-1 text-[10px] text-accent/90 transition-colors hover:border-accent/60 hover:bg-accent/10"
+                    >
+                      <BookOpen size={11} />
+                      关联知识点：{linkedNode.title}
+                    </button>
                   )}
                   <p className="mt-1 text-xs leading-5 text-slate-200">
                     {selected.question}

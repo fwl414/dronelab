@@ -1,0 +1,418 @@
+[
+  {
+    "id": "lab550_01",
+    "nodeKey": "hardware/lab550",
+    "title": "郑州实验室 550 双机型",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/",
+    "content": "## 两台 550 的分工\n实验室的两台四旋翼轴距都是 550mm，结构和动力相近，但飞控与地面站不同：红色旧款用于基础训练与结构认识，黑色新款用于实际任务与算法验证。\n\n| 项目 | 红色旧款 | 黑色新款 |\n| --- | --- | --- |\n| 飞控 | APM 系列 | CUAV V5+（PX4 固件） |\n| 地面站 | 自研 Copilot 550 + Mission Planner | 龙虾地面站 + QGC |\n| 用途 | 拆装、接线、基础飞行训练 | 航线任务、载荷与算法联调 |\n| 特点 | 结构直观、调试工具成熟 | 接口丰富、支持 DroneCAN 与伴飞计算机 |\n\n![红色旧款 550：APM 飞控，用于基础训练](/images/lab/red-550.jpg)\n\n![黑色新款 550：CUAV V5+ 飞控，用于任务与算法验证](/images/lab/black-550.jpg)\n\n## 共同的结构特征\n- 四根碳管机臂通过折叠夹块固定，臂端为 CNC 电机座。\n- 四合一电调藏在机身中部，靠下侧散热齿带走 MOS 热量。\n- 电池挂在机腹电池仓，用两根扎带固定，重心尽量靠近机体中心。\n- 起落架为四条斜撑，下半段套泡棉护套，底部是橡胶脚垫。\n\n## 使用约定\n- 地面调试一律拆桨；任何上电状态都不要把手伸进桨盘平面。\n- 电量低于 40% 时非必要不飞，避免训练中触发低电返航。\n- 每次飞行前按实验室检查表逐项确认，带训人员签字后才能起飞。\n- 两台机器的遥控器、接收机与数传不要混用，参数与固件版本也不同。",
+    "quizzes": [
+      {
+        "id": "q_501",
+        "question": "实验室两台 550 的共同轴距是？",
+        "options": ["450mm", "550mm", "650mm", "800mm"],
+        "answerIndex": 1,
+        "explanation": "两台机器的机架轴距都是 550mm，动力与结构相近，差异主要在飞控与地面站。"
+      },
+      {
+        "id": "q_502",
+        "question": "黑色新款 550 使用的飞控与固件是？",
+        "options": ["APM + ArduPilot", "CUAV V5+ + PX4", "Pixhawk 4 + ArduPilot", "NAZA + 私有固件"],
+        "answerIndex": 1,
+        "explanation": "黑色新款使用 CUAV V5+ 飞控，运行 PX4 固件，配套 QGC 与实验室自研龙虾地面站。"
+      },
+      {
+        "id": "q_503",
+        "question": "实验室规定电量低于多少时非必要不飞？",
+        "options": ["20%", "30%", "40%", "60%"],
+        "answerIndex": 2,
+        "explanation": "电量低于 40% 时非必要不飞，避免训练过程中触发低电返航或迫降。"
+      }
+    ]
+  },
+  {
+    "id": "v5plus_01",
+    "nodeKey": "hardware/v5plus",
+    "title": "CUAV V5+ 飞控",
+    "category": "HARDWARE",
+    "difficulty": 3,
+    "sourceUrl": "https://doc.cuav.net/",
+    "content": "## 核心配置\nCUAV V5+ 是 Pixhawk 标准接口的高集成飞控，主控为 STM32F765（Cortex-M7，216MHz，2MB Flash / 512KB RAM），另配 STM32F100 协处理器负责 IO 与冗余。\n\n- IMU：ICM-20602、ICM-20689、BMI055 三组加速度计/陀螺仪，做冗余与振动对比。\n- 罗盘：板载 IST8310，外接罗盘可走 I2C 或 DroneCAN。\n- 气压计：MS5611。\n- 供电：4.5–5.5V，舵机电源独立支持 0–36V，工作温度 -20~85℃。\n\n![CUAV V5+ 飞控正面：双 POWER、GPS/SAFETY、CAN、TELEM 等接口集中在一侧](/images/lab/v5plus.jpg)\n\n## 接口清单\n| 接口 | 数量/规格 | 典型用途 |\n| --- | --- | --- |\n| UART | 5 路 | 数传、伴飞计算机、GPS、遥控 |\n| I2C | 4 路 | 外接罗盘、空速管 |\n| SPI | 1 路 | 扩展传感器 |\n| CAN | 2 路 | DroneCAN 罗盘、电源模块、电调 |\n| ADC | 2 路 | 电压/电流采样 |\n| PWM | 8 路 MAIN + 6 路可编程 AUX | 电机、舵机、载荷 |\n| 其他 | DSM/SBUS/RSSI、PPM IN、USB-C、TF 卡、Debug SWD | 接收机、日志、调试 |\n\n![V5+ 接口与引脚布局总览](/images/lab/v5plus-pinout.jpg)\n\n## 双电源冗余\n飞控有两路 POWER 输入，正常时并联供电，一路掉电另一路仍可维持飞控工作。\n- 两路电源模块最好来自同一电池，但走独立线束与独立 BEC。\n- 只接一路也能飞，但失去冗余；接两路时要确认两路 5V 没有明显压差。\n- 电压与电流参数按实际使用的电源模块标定，否则电量估算会偏。\n\n## 装机注意\n- MAIN 输出给电调，AUX 输出给舵机或载荷，混用前先确认该口是否支持 DShot。\n- GPS 与 SAFETY 接 GPS1，安全开关集成在 GPS 模块上。\n- 刷固件与改参数前先导出备份；换机架或改安装位置后重新做传感器校准。",
+    "quizzes": [
+      {
+        "id": "q_504",
+        "question": "CUAV V5+ 的主控 MCU 是？",
+        "options": ["STM32F405", "STM32F765", "STM32H743", "ATmega2560"],
+        "answerIndex": 1,
+        "explanation": "V5+ 使用 STM32F765（Cortex-M7，216MHz），并配 STM32F100 协处理器。"
+      },
+      {
+        "id": "q_505",
+        "question": "V5+ 设置两路 POWER 输入的主要目的是？",
+        "options": ["提高采样精度", "实现供电冗余", "增加 PWM 通道", "给舵机供电"],
+        "answerIndex": 1,
+        "explanation": "双 POWER 输入用于冗余，一路掉电时另一路仍能维持飞控工作。"
+      },
+      {
+        "id": "q_506",
+        "question": "DroneCAN 罗盘应接在 V5+ 的哪类接口？",
+        "options": ["UART", "I2C", "CAN", "ADC"],
+        "answerIndex": 2,
+        "explanation": "DroneCAN 走 CAN 总线，V5+ 提供 2 路 CAN，需注意总线两端的 120Ω 终端电阻。"
+      }
+    ]
+  },
+  {
+    "id": "c_compass_01",
+    "nodeKey": "hardware/compass/dronecan",
+    "title": "C-COMPASS DroneCAN 罗盘",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://doc.cuav.net/",
+    "content": "## 为什么单独外接罗盘\n板载罗盘紧贴电源线与电调，容易被大电流产生的磁场干扰。C-COMPASS 把磁力计移到远离机体的位置，并通过 CAN 总线数字传输，抗干扰能力明显好于 I2C 模拟走线。\n\n## 规格参数\n- 磁力计：RM3100，三轴地磁传感器。\n- 总线：DroneCAN / UAVCAN，速率 2Mbps。\n- 输出频率：80Hz；噪声 15nT。\n- 精度 0.25°，重复性 0.05°，分辨率 0.01°，量程 ±800μT。\n- 供电 4.75–5.3V，重量 13g。\n- 接口：GH1.25-4P，引脚为 5V / GND / CAN_H / CAN_L。\n\n![C-COMPASS 模块：RM3100 磁力计，GH1.25-4P 接口](/images/lab/c-compass.jpg)\n\n## 安装要点\n- 安装方向必须与飞控定义的朝向一致，装反会让航向整体偏移。\n- 远离电机相线、电池主线和图传天线，至少保持 5–10cm。\n- 不能装在碳纤维板正下方，碳板会屏蔽地磁并引入畸变。\n- CAN 总线两端各接一个 120Ω 终端电阻，节点 ID 不能与其它 DroneCAN 设备冲突。\n\n## 校准与检查\n1. 在 QGC 或地面站完成罗盘校准，按提示旋转机体覆盖全部姿态。\n2. 比较内外罗盘航向，偏差持续大于 10° 先排查干扰，不要直接起飞。\n3. 解锁后转动机关，确认航向平滑变化、没有跳变。\n4. 换桨、加装载荷或改线束后重新检查罗盘一致性。",
+    "quizzes": [
+      {
+        "id": "q_507",
+        "question": "C-COMPASS 使用的磁力计型号是？",
+        "options": ["HMC5883L", "IST8310", "RM3100", "BMM150"],
+        "answerIndex": 2,
+        "explanation": "C-COMPASS 采用 RM3100 三轴地磁传感器，噪声低、分辨率高。"
+      },
+      {
+        "id": "q_508",
+        "question": "C-COMPASS 的 4Pin 接口包含哪几根线？",
+        "options": ["5V / GND / TX / RX", "5V / GND / CAN_H / CAN_L", "SDA / SCL / 5V / GND", "PPS / TX / RX / GND"],
+        "answerIndex": 1,
+        "explanation": "接口为 GH1.25-4P：5V、GND、CAN_H、CAN_L，走 DroneCAN 差分总线。"
+      },
+      {
+        "id": "q_509",
+        "question": "罗盘安装位置应避开什么？",
+        "options": ["GPS 天线", "电机相线、电池主线与图传天线", "起落架", "桨叶"],
+        "answerIndex": 1,
+        "explanation": "大电流线束与图传天线会产生磁场干扰，罗盘需远离并尽量抬高。"
+      }
+    ]
+  },
+  {
+    "id": "hvpm_01",
+    "nodeKey": "hardware/hvpm",
+    "title": "HV-PM 高压电源模块",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://doc.cuav.net/",
+    "content": "## 作用\nHV-PM 串在电池与飞控之间，把高压电池降压成稳定的 5.3V 给飞控与接收机，同时采样电池电压与电流送给飞控，用于剩余电量估算和低电保护。\n\n## 规格参数\n| 项目 | 参数 |\n| --- | --- |\n| 输入电压 | 10–60V（3–14S） |\n| 持续电流 | 60A |\n| 电流精度 | ±0.2A |\n| 电压精度 | ±0.1V |\n| 输出 | 5.3V / 4A |\n| 接口 | 输入 XT60，输出 GH1.25 |\n| 采样线 | CURR / VOL / 双 GND / 双 5V+ |\n\n![HV-PM 电源模块：XT60 输入，GH1.25 输出到飞控 POWER 口](/images/lab/hvpm.jpg)\n\n## 接线顺序\n1. 电池 XT60 接 HV-PM 输入端。\n2. HV-PM 输出接飞控 POWER1，需要冗余时再引一路到 POWER2。\n3. 电压采样与电流采样线按飞控定义接入，双 GND 与双 5V+ 都接好，避免接触电阻造成压降。\n\n![HV-PM 与飞控 POWER 口的接线示意](/images/lab/hvpm-wiring.jpg)\n\n## 调试要点\n- 上电前先用万用表确认输出约 5.3V，再接飞控。\n- 在飞控里标定分压比与电流系数，用外接电流表对比读数。\n- 电流采样线远离电机相线，避免大电流干扰造成读数跳变。\n- 若飞控反复重启，先查 BEC 是否过载或输入是否欠压。",
+    "quizzes": [
+      {
+        "id": "q_510",
+        "question": "HV-PM 支持的输入电压范围是？",
+        "options": ["5–12V", "10–60V", "12–24V", "24–80V"],
+        "answerIndex": 1,
+        "explanation": "HV-PM 支持 10–60V 输入，对应 3–14S 电池。"
+      },
+      {
+        "id": "q_511",
+        "question": "HV-PM 给飞控的稳定输出是？",
+        "options": ["5.3V / 4A", "12V / 2A", "3.3V / 1A", "9V / 3A"],
+        "answerIndex": 0,
+        "explanation": "输出为 5.3V、最大 4A，供飞控与接收机使用。"
+      },
+      {
+        "id": "q_512",
+        "question": "首次接入飞控前应先做什么？",
+        "options": ["直接解锁", "用万用表确认输出约 5.3V", "先刷固件", "拔掉 GPS"],
+        "answerIndex": 1,
+        "explanation": "先测量输出端电压，确认电源模块工作正常再接飞控，避免过压损坏。"
+      }
+    ]
+  },
+  {
+    "id": "p900_01",
+    "nodeKey": "link/p900",
+    "title": "CUAV P9 Radio 数传电台",
+    "category": "PROTOCOL",
+    "difficulty": 2,
+    "sourceUrl": "https://doc.cuav.net/radio/p9/en/",
+    "content": "## 定位\nP9 Radio 是实验室黑色 550 使用的远距离数传，负责在飞控与地面站之间双向传输 MAVLink：上行回传姿态、位置、电压与模式，下行发送指令与航线。\n\n## 官方规格\n| 项目 | 参数 |\n| --- | --- |\n| 频段 | 902–928MHz |\n| 调制 | FHSS 跳频，透明传输 |\n| 纠错 | FEC + CRC + ARQ，可选 AES 加密 |\n| 距离 | 视距理想条件 40–60km |\n| 灵敏度 | -110 / -108 / -107dBm @115.2 / 172.8 / 230.4kbps |\n| 发射功率 | 100mW–1W，默认 1W |\n| 空中速率 | 115–276kbps |\n| 串口电平 | 3.3V CMOS TTL |\n| 串口波特率 | 默认 57600，最高 230.4kbps |\n| 供电 | 12–60V |\n| 功耗 | 休眠 <1mA，空闲 <3.5mA，接收 35–80mA，发射 800–1200mA |\n| 接口 | GH1.25-6P：5V+ / TX / RX / RTS / CTS / GND |\n| 重量/尺寸 | 天空端 55g、地面端 31g；65×40×16.5mm |\n| 天线 | 5dBi |\n\n![P9 Radio 天空端与地面端：GH1.25-6P 接口，5dBi 天线](/images/lab/p9-radio.jpg)\n\n## 接线与配置\n- 天空端接飞控 TELEM1：飞控 TX → 电台 RX，飞控 RX → 电台 TX，GND 共地。\n- 两端波特率必须一致，默认 57600；改高速率时两端同时改，并确认飞控串口参数同步。\n- 供电范围 12–60V，直接取机载电池经分电板降压时要确认电压在范围内。\n- 天线尽量垂直、远离 GPS 与图传天线；地面端天线架高可明显改善链路。\n- 40–60km 是视距理想值，实际距离受地形、天线高度与干扰影响很大。\n\n## 排障顺序\n1. 地面站是否收到心跳：先查波特率与 TX/RX 是否交叉。\n2. 有心跳但丢包高：查天线、频段干扰与发射功率。\n3. 距离一远就断：优先升高地面端天线，再考虑降低空中速率换灵敏度。\n4. 完全无连接：用回环测试确认串口与转接板本身正常。",
+    "quizzes": [
+      {
+        "id": "q_513",
+        "question": "P9 Radio 的工作频段是？",
+        "options": ["433MHz", "902–928MHz", "2.4GHz", "5.8GHz"],
+        "answerIndex": 1,
+        "explanation": "P9 Radio 工作在 902–928MHz，采用 FHSS 跳频。"
+      },
+      {
+        "id": "q_514",
+        "question": "P9 Radio 串口的默认波特率是？",
+        "options": ["9600", "57600", "115200", "921600"],
+        "answerIndex": 1,
+        "explanation": "默认 57600，最高可到 230.4kbps，两端必须设置一致。"
+      },
+      {
+        "id": "q_515",
+        "question": "天空端与飞控 TELEM1 接线时正确的是？",
+        "options": ["TX 接 TX、RX 接 RX", "TX 接 RX、RX 接 TX 并共地", "只接 TX", "只接电源"],
+        "answerIndex": 1,
+        "explanation": "串口必须交叉连接并共地，否则收不到数据。"
+      }
+    ]
+  },
+  {
+    "id": "rf209s_01",
+    "nodeKey": "link/rf209s",
+    "title": "RF209S 遥控接收机",
+    "category": "PROTOCOL",
+    "difficulty": 2,
+    "sourceUrl": null,
+    "content": "## 作用\nRF209S 把遥控器的摇杆与开关通道转成飞控能识别的信号，是人工接管与失控保护的最后一道链路。它支持 9 路 PWM 输出、PPM 汇总输出，并兼容 W.BUS / S.BUS 数字协议。\n\n## 规格参数\n- 供电 3.5–13V，工作电流约 95mA。\n- 通道分辨率 4096，输出 9 通道 PWM。\n- 支持 PPM 输出与 W.BUS（兼容 S.BUS）。\n- W.BUS2 支持双向遥测，可回传接收机电压与信号质量。\n- 内置失控保护（Failsafe）。\n- 尺寸 47×14×25mm，重量 12g。\n\n![RF209S 接收机：9 通道 PWM 输出，支持 W.BUS / W.BUS2](/images/lab/rf209s.jpg)\n\n## 接线方式\n| 飞控接口 | 接收机输出 | 说明 |\n| --- | --- | --- |\n| RC IN / SBUS | W.BUS / S.BUS | 单线数字信号，最常用 |\n| RC IN（PPM） | PPM | 兼容老飞控，通道数受 PPM 限制 |\n| MAIN/AUX | PWM 1–9 | 逐通道接线，适合调试或直驱舵机 |\n| TELEM/遥测口 | W.BUS2 | 双向遥测，需飞控支持 |\n\n## 装机要点\n- 接收机由飞控 5V 供电时，确认电压在 3.5–13V 范围内。\n- 两根天线互成 90°，远离碳板、金属件与图传天线。\n- 先对频，再在飞控里做通道映射、行程校准与模式开关配置。\n- 必须做失控保护测试：关闭遥控器，确认飞控按预设动作返航或降落。\n- W.BUS 与 S.BUS 电气兼容，但不同厂家的协议细节可能有差异，混用前先小范围验证。",
+    "quizzes": [
+      {
+        "id": "q_516",
+        "question": "RF209S 最多提供多少路 PWM 输出？",
+        "options": ["4 路", "6 路", "9 路", "16 路"],
+        "answerIndex": 2,
+        "explanation": "RF209S 提供 9 通道 PWM 输出，分辨率 4096。"
+      },
+      {
+        "id": "q_517",
+        "question": "W.BUS2 相比 W.BUS 的主要区别是？",
+        "options": ["通道更多", "支持双向遥测", "只能接舵机", "电压更高"],
+        "answerIndex": 1,
+        "explanation": "W.BUS2 支持双向遥测，可回传接收机状态；W.BUS 兼容 S.BUS 单向控制。"
+      },
+      {
+        "id": "q_518",
+        "question": "接收机装机后必须完成的验证是？",
+        "options": ["只看指示灯", "关闭遥控器验证失控保护", "拔掉天线试飞", "提高发射功率"],
+        "answerIndex": 1,
+        "explanation": "关闭遥控器应触发预设的失控保护动作，这是接收链路可靠性的关键验证。"
+      }
+    ]
+  },
+  {
+    "id": "rtk_01",
+    "nodeKey": "link/rtk/9ps",
+    "title": "C-RTK 9Ps 高精度定位",
+    "category": "PROTOCOL",
+    "difficulty": 3,
+    "sourceUrl": "https://doc.cuav.net/gps/c-rtk9ps/en/",
+    "content": "## 定位原理\nC-RTK 9Ps 基于 u-blox ZED-F9P 模块，接收基站或网络播发的差分数据（RTCM），把普通 GNSS 的米级定位提升到厘米级。它是航线任务、精准悬停与测绘载荷的基础。\n\n## 规格参数\n| 项目 | 参数 |\n| --- | --- |\n| 接收机 | ZED-F9P，184 通道 |\n| 卫星系统 | GPS / GLONASS / Galileo / 北斗 |\n| 罗盘 | 板载 IST8310 |\n| 更新率 | RTK 20Hz；RAW & PVT 25Hz |\n| RTK 精度 | 0.01m + 1ppm |\n| 单点定位 | 1.5m |\n| 收敛时间 | 小于 60s |\n| 启动时间 | 冷启动 <24s，热启动 <1s |\n| 天线 | 2dBi / 5dBi |\n| 双天线 | 航向精度 0.4° |\n| 接口 | 2 路 UART、USB |\n| 协议 | NMEA / UBX / RTCM3.x |\n| 供电 | 4.5–6V |\n\n![C-RTK 9Ps：ZED-F9P 模块 + IST8310 罗盘，双 UART 输出](/images/lab/c-rtk.jpg)\n\n## 接口与接线\n- UART1：GH1.25-6P，接飞控 GPS1，同时承载定位与罗盘数据。\n- UART2：4P，可接基站差分数据或第二路串口设备。\n- EXTEND：3P，引出 SCL / SDA / EXTINT / PPS 等信号。\n- PPS：秒脉冲，用于时间同步与日志对齐。\n\n## 使用要点\n- 天线要抬高、远离图传与数传天线，尽量避开碳板遮挡。\n- 必须先收到基站差分数据才能进入 RTK Fixed；收敛通常需要几十秒。\n- 双天线安装时基线方向决定航向，基线越长航向越稳，但要按说明书朝向安装。\n- 起飞前确认定位状态为 3D Fix 或 RTK Fixed，卫星数与 HDOP 达标。\n- 罗盘与 RTK 天线共模块时，同样要远离大电流线束。",
+    "quizzes": [
+      {
+        "id": "q_519",
+        "question": "C-RTK 9Ps 使用的 GNSS 模块是？",
+        "options": ["M8N", "M9N", "ZED-F9P", "F9P mini"],
+        "answerIndex": 2,
+        "explanation": "C-RTK 9Ps 基于 u-blox ZED-F9P，支持多系统与 RTK 差分。"
+      },
+      {
+        "id": "q_520",
+        "question": "RTK 固定解（Fixed）的前提是？",
+        "options": ["卫星数大于 4 即可", "收到基站或网络差分数据并完成收敛", "关闭罗盘", "拔掉数传"],
+        "answerIndex": 1,
+        "explanation": "没有差分数据只能做单点定位，必须收到 RTCM 差分并收敛后才能进入 Fixed。"
+      },
+      {
+        "id": "q_521",
+        "question": "双天线 RTK 主要提供什么能力？",
+        "options": ["更高高度精度", "航向测量", "更强抗风", "更长续航"],
+        "answerIndex": 1,
+        "explanation": "双天线通过基线测量航向，精度约 0.4°，可在磁干扰环境下辅助定向。"
+      }
+    ]
+  },
+  {
+    "id": "rpi4_01",
+    "nodeKey": "code/companion/rpi4",
+    "title": "树莓派 4B 伴飞计算机",
+    "category": "CODE",
+    "difficulty": 2,
+    "sourceUrl": "https://www.raspberrypi.com/products/raspberry-pi-4-model-b/",
+    "content": "## 角色\n树莓派 4B 挂在飞控上方，作为伴飞计算机（companion computer）运行视觉、避障、航线规划与算法服务。它不直接控电机，而是通过 MAVLink 把位置、速度或姿态设定值交给飞控，由飞控完成姿态与电机闭环。\n\n## 硬件规格\n- SoC：BCM2711，四核 Cortex-A72 1.5GHz。\n- 内存：4GB LPDDR4。\n- 显示：双 micro HDMI。\n- USB：2×USB 3.0 + 2×USB 2.0。\n- 网络：千兆以太网、802.11ac 双频 Wi-Fi、蓝牙 5.0。\n- 供电：5V / 3A（USB-C），高负载时建议独立 BEC 供电。\n\n![树莓派 4B：双 micro HDMI、4 个 USB、千兆网口](/images/lab/rpi4.jpg)\n\n## 与飞控的连接\n树莓派 UART 接飞控 TELEM2，电平 3.3V，必须交叉连接：\n\n| 树莓派 | 飞控 TELEM2 |\n| --- | --- |\n| 5V | 5V（可悬空，避免反灌） |\n| TX | RX |\n| RX | TX |\n| GND | GND |\n\n- 只接 TX / RX / GND 最常见，供电单独走 BEC 更安全。\n- 串口需在树莓派侧关闭登录 shell，并在飞控侧把该口协议设为 MAVLink。\n- 网络链路常用 UDP 14550（地面站）与 14540（Offboard 控制）。\n\n## 工程要点\n- 做好减震与散热，SoC 过热降频会拖慢视觉算法。\n- 独立供电，避免和飞控共用 5V 导致欠压重启。\n- 算法服务要有看门狗：进程挂掉时停止发送设定值，让飞控触发 Offboard 丢失保护。\n- 调试先在 SITL 验证消息流与频率，再上台架，最后才上真机。",
+    "quizzes": [
+      {
+        "id": "q_522",
+        "question": "树莓派 4B 的标准供电要求是？",
+        "options": ["5V / 1A", "5V / 3A", "12V / 2A", "9V / 1A"],
+        "answerIndex": 1,
+        "explanation": "官方推荐 5V / 3A USB-C 供电，高负载时更要注意独立供电与散热。"
+      },
+      {
+        "id": "q_523",
+        "question": "树莓派与飞控 TELEM2 的串口应如何连接？",
+        "options": ["TX 接 TX、RX 接 RX", "TX 接 RX、RX 接 TX 并共地", "只接 5V", "只接 GND"],
+        "answerIndex": 1,
+        "explanation": "串口必须交叉连接并共地，否则无法通信。"
+      },
+      {
+        "id": "q_524",
+        "question": "伴飞计算机进程崩溃时，正确的保护是？",
+        "options": ["继续发送上一次指令", "停止设定值流，让飞控触发 Offboard 丢失保护", "自动提高油门", "关闭飞控"],
+        "answerIndex": 1,
+        "explanation": "停止发送设定值后，飞控会按 Offboard 丢失保护动作接管，避免持续执行过期指令。"
+      }
+    ]
+  },
+  {
+    "id": "labwiring_01",
+    "nodeKey": "hardware/lab550/wiring",
+    "title": "550 整机接线与接口",
+    "category": "HARDWARE",
+    "difficulty": 3,
+    "sourceUrl": null,
+    "content": "## 整机信号拓扑\n黑色 550 以 CUAV V5+ 为中心，电源、动力、定位、通信与伴飞计算机分别占用固定接口。接线前先画一张拓扑，避免上电后反复插拔。\n\n| 接口 | 连接设备 | 关键点 |\n| --- | --- | --- |\n| POWER1 / POWER2 | HV-PM 双路输出 | 双路冗余，先测 5.3V |\n| MAIN 1–4 | 四合一电调信号 | 对应 Quad-X 的 M1–M4，转向按桨定义 |\n| GPS1 | C-RTK 9Ps 或 GPS 模块 | 含罗盘与安全开关，远离干扰 |\n| TELEM1 | P9 Radio 天空端 | TX/RX 交叉，57600 |\n| TELEM2 | 树莓派 4B | 3.3V 电平，5V 可悬空 |\n| CAN1 | C-COMPASS / DroneCAN 设备 | 两端 120Ω，节点 ID 不冲突 |\n| RC IN | RF209S（W.BUS/S.BUS） | 天线 90°，先对频再校准 |\n| AUX | 载荷、舵机、云台 | 核对电压与供电能力 |\n\n![550 整机接线图：电源、电调、GPS、数传、伴飞计算机的连接关系](/images/lab/wiring-550.jpg)\n\n## V5+ 接口引脚速查\n![V5+ CAN / TELEM 接口引脚定义](/images/lab/v5plus-can-telem.jpg)\n\n![V5+ GPS / SAFETY / I2C / POWER 接口引脚定义](/images/lab/v5plus-gps-power.jpg)\n\n## 上电顺序\n1. 拆桨，确认所有插头方向与电压。\n2. 先接飞控与传感器，单独上电检查自检与罗盘。\n3. 再接电调与动力电池，听解锁提示音。\n4. 最后接数传与伴飞计算机，确认心跳与链路。\n\n## 常见接线错误\n- TX/RX 没有交叉，表现为串口无数据或地面站收不到心跳。\n- 多个设备共用 5V 导致 BEC 过载，飞控反复重启。\n- CAN 总线少接终端电阻，长线时误码率升高。\n- 电源模块电流采样线贴着电机相线走，电量读数跳变。\n- 罗盘装在碳板下方或紧贴电源线，航向漂移。",
+    "quizzes": [
+      {
+        "id": "q_525",
+        "question": "V5+ 的 TELEM1 默认接什么设备？",
+        "options": ["树莓派", "P9 Radio 数传天空端", "GPS", "电调"],
+        "answerIndex": 1,
+        "explanation": "TELEM1 接数传天空端，TELEM2 通常接伴飞计算机。"
+      },
+      {
+        "id": "q_526",
+        "question": "CAN 总线两端需要各接一个多大的终端电阻？",
+        "options": ["60Ω", "120Ω", "240Ω", "不需要"],
+        "answerIndex": 1,
+        "explanation": "CAN 总线两端各接一个 120Ω 终端电阻，用于抑制反射。"
+      },
+      {
+        "id": "q_527",
+        "question": "电调信号线应接在飞控的哪组接口？",
+        "options": ["MAIN 1–4", "TELEM1", "CAN1", "I2C"],
+        "answerIndex": 0,
+        "explanation": "四合一电调的四个信号线接 MAIN 1–4，对应 Quad-X 的 M1–M4。"
+      }
+    ]
+  },
+  {
+    "id": "labgcs_01",
+    "nodeKey": "link/gcs/lab",
+    "title": "实验室地面站：MP / 自研 GCS / 龙虾",
+    "category": "PROTOCOL",
+    "difficulty": 2,
+    "sourceUrl": null,
+    "content": "## 三类地面站的分工\n实验室同时使用三套地面站，按飞控与任务选择，不要混用配置。\n\n| 地面站 | 适用机型 | 主要用途 |\n| --- | --- | --- |\n| Mission Planner | 红色旧款（APM/ArduPilot） | 固件、校准、参数、航线与日志 |\n| 自研 Copilot 550 | 红色旧款 | 程控飞行与自定义任务 |\n| 龙虾地面站 | 黑色新款（PX4） | 任务、编队与算法联调（实验室研发中） |\n| QGroundControl | 黑色新款（PX4） | 校准、参数、航线与固件 |\n\n![Mission Planner HUD：姿态、高度、速度与链路状态集中显示](/images/lab/mp-hud.jpg)\n\n![自研 Copilot 550 地面站：连接与程控任务界面](/images/lab/gcs-lab.jpg)\n\n![龙虾地面站任务/编队菜单：实验室自研，仍在迭代](/images/lab/gcs-lobster.jpg)\n\n## 连接流程\n1. 数传地面端接电脑，确认 COM 口与波特率（P9 默认 57600）。\n2. 选择对应地面站，等待心跳与参数下载完成。\n3. 检查 HUD 姿态、卫星数、电压与链路质量。\n4. 需要上传航线时，先确认定位收敛、围栏与返航高度。\n5. 任务结束后先加锁，再断电与收天线。\n\n## 使用约定\n- 龙虾地面站仍在研发，涉及编队与算法接口时以最新联调文档为准。\n- 地面站只是人机接口，所有安全动作最终由飞控执行；不要依赖界面提示代替检查。\n- 切换地面站前先断开旧连接，避免两个程序同时占用串口。\n- 参数修改与航线文件要留版本记录，便于复现问题。",
+    "quizzes": [
+      {
+        "id": "q_528",
+        "question": "红色旧款 550 常用哪套地面站做调试？",
+        "options": ["QGC", "Mission Planner", "龙虾地面站", "DJI GO"],
+        "answerIndex": 1,
+        "explanation": "红色旧款使用 APM/ArduPilot，配套 Mission Planner 与自研 Copilot 550。"
+      },
+      {
+        "id": "q_529",
+        "question": "龙虾地面站主要面向哪台机型？",
+        "options": ["红色旧款 APM", "黑色新款 PX4", "固定翼", "水下机器人"],
+        "answerIndex": 1,
+        "explanation": "龙虾地面站面向黑色新款 PX4 550，支持任务与编队，仍在研发迭代。"
+      },
+      {
+        "id": "q_530",
+        "question": "数传地面端连电脑后首先要确认什么？",
+        "options": ["天线颜色", "COM 口与波特率", "电池电量", "桨叶方向"],
+        "answerIndex": 1,
+        "explanation": "先确认串口号与波特率，两端一致才能建立 MAVLink 连接。"
+      }
+    ]
+  },
+  {
+    "id": "phoenix_01",
+    "nodeKey": "code/simulator/phoenixrc",
+    "title": "PhoenixRC 虚拟飞行训练",
+    "category": "CODE",
+    "difficulty": 1,
+    "sourceUrl": null,
+    "content": "## 训练目的\nPhoenixRC 用于新手建立摇杆手感与空间方位感：在没有真机风险的情况下练习起降、悬停与简单航线，再把动作迁移到真机。\n\n![PhoenixRC 模拟器界面：机型、场地与飞行视角](/images/lab/phoenixrc.jpg)\n\n## 连接方式\n- 使用 USB 模拟器遥控器（加密狗）连接电脑，遥控器通道映射与真机保持一致。\n- 选择与训练机型相近的四旋翼模型和空旷场地。\n- 先校准摇杆行程，再练习油门低位、悬停与定点移动。\n\n![USB 模拟器遥控器：与真机遥控器通道布局一致](/images/lab/sim-controller.jpg)\n\n## 训练科目\n1. 起飞与定点降落，保持机头朝向不变。\n2. 对尾悬停，练习小幅修正。\n3. 前后左右平移与左右转向。\n4. 高度变化与基础航线。\n5. 模拟遥控器失控，观察模拟器是否按预期动作。\n\n## 局限\n模拟器没有真实的风、电池衰减、GPS 漂移与机械振动，不能替代真机检查。训练前仍要按检查表确认机体、桨叶、电池与链路。\n\n## 迁移到真机\n- 先拆桨练习解锁/加锁流程与模式切换。\n- 真机首飞保持对尾、低高度、小幅度，带训人员在场。\n- 模拟器里练熟的动作再上真机，避免在真机上试错。",
+    "quizzes": [
+      {
+        "id": "q_531",
+        "question": "PhoenixRC 的主要训练价值是？",
+        "options": ["替代真机维护", "建立摇杆手感与空间方位感", "校准电池", "测试数传距离"],
+        "answerIndex": 1,
+        "explanation": "模拟器用于低风险练习摇杆与方位感，不能替代真机检查与维护。"
+      },
+      {
+        "id": "q_532",
+        "question": "连接 PhoenixRC 的遥控器通常通过什么方式？",
+        "options": ["蓝牙", "USB 模拟器遥控器/加密狗", "4G 网络", "CAN 总线"],
+        "answerIndex": 1,
+        "explanation": "常见做法是 USB 模拟器遥控器（加密狗）连接电脑，通道布局与真机一致。"
+      },
+      {
+        "id": "q_533",
+        "question": "模拟器训练后上真机前仍必须做什么？",
+        "options": ["直接起飞", "按检查表确认机体、桨叶、电池与链路", "只检查遥控器", "关闭 GPS"],
+        "answerIndex": 1,
+        "explanation": "模拟器没有真实风、电池与振动，真机前必须完成完整飞行前检查。"
+      }
+    ]
+  },
+  {
+    "id": "precheck_01",
+    "nodeKey": "hardware/preflight",
+    "title": "飞行前检查与训练科目",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": null,
+    "content": "## 飞行前检查表\n| 检查项 | 要点 |\n| --- | --- |\n| 机体结构 | 机臂、夹块、铝柱无裂纹与松动 |\n| 桨叶 | 正反桨正确、无缺口裂纹、成对匹配 |\n| 桨叶周边 | 无杂物、线束不进入桨盘 |\n| 电机与电调 | 转向正确、无异响、电调固定牢靠 |\n| 电池 | 电压与电量充足，无鼓包，插头无氧化 |\n| 电池固定 | 扎带扣紧，XT60 不虚接 |\n| 遥控器 | 电量充足、已对频、通道映射正确 |\n| 飞行模式 | 三段开关对应姿态/定高/定点与返航 |\n| GPS 与传感器 | 卫星数与 HDOP 达标，罗盘一致 |\n| 地面站与数传 | P9 心跳正常，链路质量稳定 |\n| 环境与人员 | 场地空旷、无人员进入桨盘平面、天气允许 |\n| 带训确认 | 带训人员逐项确认并签字 |\n\n## 训练科目\n- 起飞与定点降落。\n- 对尾定点悬停。\n- 前后左右移动。\n- 左右转向。\n- 高度变化。\n- 基础航线飞行。\n\n## 异常处置\n| 现象 | 处置 |\n| --- | --- |\n| GPS 异常/定位漂移 | 立即切姿态或定高，降低高度，视情降落 |\n| 遥控丢失 | 确认飞控进入失控保护，等待返航或按预案降落 |\n| 数传中断 | 不依赖地面站，用遥控器接管并返航 |\n| 低电量 | 立即结束科目，返航或就近降落 |\n| 振动异响 | 降低油门，尽快降落检查桨叶与电机 |\n| 地面站冻结 | 不反复点击，用遥控器接管，落地后重启地面站 |\n\n## 硬性规定\n- 电量低于 40% 时非必要不飞。\n- 地面调试与首次解锁一律拆桨。\n- 任何异常优先保证人员安全，其次才是保机。",
+    "quizzes": [
+      {
+        "id": "q_534",
+        "question": "飞行前发现电量只有 35%，正确做法是？",
+        "options": ["正常起飞", "非必要不飞，先充电", "只飞一分钟", "提高油门补偿"],
+        "answerIndex": 1,
+        "explanation": "实验室规定电量低于 40% 时非必要不飞，避免低电返航或迫降。"
+      },
+      {
+        "id": "q_535",
+        "question": "飞行中 GPS 定位突然漂移，应优先？",
+        "options": ["继续自动航线", "切姿态/定高并降低高度，视情降落", "拔掉 GPS", "加速前进"],
+        "answerIndex": 1,
+        "explanation": "定位不可信时切到不依赖 GPS 的模式，降低高度并尽快降落。"
+      },
+      {
+        "id": "q_536",
+        "question": "数传中断但遥控器仍可控，应怎么做？",
+        "options": ["等地面站恢复", "用遥控器接管并返航", "关闭遥控器", "原地悬停到没电"],
+        "answerIndex": 1,
+        "explanation": "地面站只是人机接口，数传中断时应立即用遥控器接管并按预案返航。"
+      }
+    ]
+  },
+  {
+    "id": "aeromind_01",
+    "nodeKey": "code/aeromind",
+    "title": "AeroMind 算法接入规范",
+    "category": "CODE",
+    "difficulty": 3,
+    "sourceUrl": null,
+    "content": "## 接入模型\nAeroMind 以“算法包 + 宿主 API”的方式接入 DFSILS：每个算法包带一个 `manifest.json` 描述自身，宿主通过统一 HTTP 接口调用，算法侧只需实现一个入口函数。\n\n```json\n{\n  \"manifest_version\": 1,\n  \"package_id\": \"visual_follow\",\n  \"version\": \"1.0.0\",\n  \"host_api\": \"1.0\",\n  \"python\": \">=3.10\",\n  \"dependencies\": [\"numpy\", \"opencv-python\"],\n  \"capabilities\": [\"visual_follow\"],\n  \"providers\": [\"yolo\"]\n}\n```\n\n## 入口函数\n算法包对外只暴露一个同步函数，参数与返回值都是字典：\n\n```python\ndef run(arguments: dict) -> dict:\n    # 解析参数、执行算法、返回结构化结果\n    return {\"status\": \"completed\", \"data\": {...}}\n```\n\n## 宿主接口\n| 方法与路径 | 用途 |\n| --- | --- |\n| `GET /api/algorithms/capabilities` | 查询已注册的算法与能力 |\n| `POST /api/algorithms/invoke` | 发起一次算法调用 |\n| `GET /api/algorithms/results/{request_id}` | 查询异步结果 |\n\n- 认证：`Authorization: Bearer <token>`。\n- 幂等：调用时带 `Idempotency-Key`，重复提交同一键不会重复执行。\n- 状态：`completed` / `failed` / `timeout` / `cancelled`。\n- 错误码：`invalid_input`（参数不合法）、`provider_error`（模型或外部服务失败）、`invalid_output`（返回值不符合约定）。\n\n## VisualFollowSpec 参数\n| 字段 | 约束 | 说明 |\n| --- | --- | --- |\n| `target_description` | 1–1000 字 | 要跟踪的目标描述 |\n| `tracker_description` | 1–1000 字 | 跟踪器类型或策略描述 |\n| `distance_m` | 大于 0，默认 4.5 | 期望保持的距离（米） |\n| `duration_s` | 大于 0 或 null | 跟踪时长，null 表示持续 |\n| `target_track_id` | 1–128 字符 | 目标跟踪 ID |\n| `bbox` | 像素坐标 | 中心 x/y 与宽高 |\n\n## 联调要求\n- 先核对 `manifest_version`、`host_api` 与 Python 版本，版本不兼容直接拒绝加载。\n- 参数校验失败返回 `invalid_input`，不要把异常抛到宿主进程。\n- 输出必须可序列化，字段与文档一致；多余字段不要返回。\n- 长任务要支持取消与超时，超时由宿主判定为 `timeout`。\n- 联调顺序：本地单测 → SITL → 台架 → 真机，每步都保留输入输出样本。",
+    "quizzes": [
+      {
+        "id": "q_537",
+        "question": "发起算法调用的宿主接口是？",
+        "options": ["GET /api/algorithms/capabilities", "POST /api/algorithms/invoke", "GET /api/health", "POST /api/knowledge"],
+        "answerIndex": 1,
+        "explanation": "调用使用 POST /api/algorithms/invoke，结果通过 results/{request_id} 查询。"
+      },
+      {
+        "id": "q_538",
+        "question": "Idempotency-Key 的作用是？",
+        "options": ["加密请求", "避免同一请求重复执行", "提高算法精度", "压缩图像"],
+        "answerIndex": 1,
+        "explanation": "幂等键用于识别重复提交，保证同一请求只执行一次。"
+      },
+      {
+        "id": "q_539",
+        "question": "算法返回结构不符合约定时，应返回哪个错误码？",
+        "options": ["invalid_input", "provider_error", "invalid_output", "timeout"],
+        "answerIndex": 2,
+        "explanation": "invalid_output 表示返回值不符合约定；参数问题用 invalid_input，外部服务失败用 provider_error。"
+      }
+    ]
+  }
+]

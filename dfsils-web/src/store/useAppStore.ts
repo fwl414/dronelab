@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { fetchProgress, type ProgressNode } from '../api/review';
 import { mockKnowledge } from '../data/mockKnowledge';
+import { applyTheme, loadTheme, saveTheme, type Theme } from '../lib/theme';
 import type { KnowledgeNode } from '../types';
 
 // 每一级所需的 XP 经验值
@@ -30,6 +31,7 @@ const saveAssembly = (ids: string[]) => {
 };
 
 type KnowledgeSource = 'mock' | 'api';
+export type SyncStatus = 'idle' | 'loading' | 'ready' | 'partial' | 'offline';
 
 interface AppState {
   /** 当前选中的 3D 部件 ID；null 表示信息抽屉关闭 */
@@ -67,16 +69,30 @@ interface AppState {
   /** 后端连通性：null 未探测、true 在线、false 离线（页面自动降级为本地数据） */
   backendOnline: boolean | null;
   setBackendOnline: (online: boolean) => void;
+  /** 启动同步状态：只有发现记录与进度都成功才算 ready */
+  syncStatus: SyncStatus;
+  setSyncStatus: (status: SyncStatus) => void;
 
   /** AI 导师悬浮窗是否打开；侧栏入口与悬浮窗共用这份状态 */
   mentorOpen: boolean;
   setMentorOpen: (open: boolean) => void;
+  /** 教程中心带入的预填问题；导师读取后清空，避免再次打开时重复填入 */
+  mentorPrefill: string | null;
+  /** 打开导师并带上预填问题（教程页使用） */
+  openMentorWithQuestion: (question: string) => void;
+  /** 导师把预填问题填进输入框后调用，清空待消费内容 */
+  clearMentorPrefill: () => void;
 
   /** 关卡进度：解锁 / 通关 / 待巩固，全部由后端按黑匣子推导 */
   progressNodes: ProgressNode[];
   setProgressNodes: (nodes: ProgressNode[]) => void;
-  /** 重新拉取关卡进度（练习提交后调用，让解锁状态即时生效） */
-  refreshProgress: (userId: string) => Promise<void>;
+  /** 重新拉取关卡进度（练习提交后调用，让解锁状态即时生效）；返回是否成功 */
+  refreshProgress: (userId: string) => Promise<boolean>;
+
+  /** 界面主题：默认深色，选择写入本地，刷新后保持 */
+  theme: Theme;
+  setTheme: (theme: Theme) => void;
+  toggleTheme: () => void;
 }
 
 export const useAppStore = create<AppState>((set) => ({
@@ -131,20 +147,49 @@ export const useAppStore = create<AppState>((set) => ({
 
   backendOnline: null,
   setBackendOnline: (online) => set({ backendOnline: online }),
+  syncStatus: 'idle',
+  setSyncStatus: (status) => set({ syncStatus: status }),
 
   mentorOpen: false,
   setMentorOpen: (open) => set({ mentorOpen: open }),
+  mentorPrefill: null,
+  openMentorWithQuestion: (question) => {
+    const trimmed = question.trim();
+    if (!trimmed) {
+      set({ mentorOpen: true });
+      return;
+    }
+    set({ mentorOpen: true, mentorPrefill: trimmed });
+  },
+  clearMentorPrefill: () => set({ mentorPrefill: null }),
 
   progressNodes: [],
   setProgressNodes: (nodes) => set({ progressNodes: nodes }),
   refreshProgress: async (userId) => {
     try {
       set({ progressNodes: await fetchProgress(userId) });
+      return true;
     } catch (error) {
-      // 后端未启动时保持空数组，关卡页按“全部可进入”降级
+      // 保留空数组，关卡页按“全部可进入”降级，但顶栏不能继续声称已同步
+      set({ syncStatus: 'partial' });
       console.warn('关卡进度接口不可用，暂按全部解锁处理', error);
+      return false;
     }
   },
+
+  theme: loadTheme(),
+  setTheme: (theme) => {
+    applyTheme(theme);
+    saveTheme(theme);
+    set({ theme });
+  },
+  toggleTheme: () =>
+    set((state) => {
+      const next: Theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(next);
+      saveTheme(next);
+      return { theme: next };
+    }),
 }));
 
 /** 供 UI 计算当前等级内的进度百分比 */

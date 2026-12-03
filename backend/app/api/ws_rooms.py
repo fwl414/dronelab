@@ -85,7 +85,7 @@ async def room_socket(
     try:
         await manager.safe_send(conn, manager.state_payload(state))
         if state.status == "PLAYING" and state.current_index >= 0:
-            await manager.safe_send(conn, manager.question_payload(state))
+            await manager.safe_send(conn, manager.question_payload(state, conn.user_id))
             sent_question_index = state.current_index
         last_revision = state.revision
 
@@ -103,7 +103,7 @@ async def room_socket(
                 and state.current_index >= 0
                 and state.current_index != sent_question_index
             ):
-                await manager.safe_send(conn, manager.question_payload(state))
+                await manager.safe_send(conn, manager.question_payload(state, conn.user_id))
                 sent_question_index = state.current_index
 
             manager.maybe_transfer_host(state, db)

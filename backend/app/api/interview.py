@@ -23,6 +23,7 @@ from app.schemas.interview import (
 from app.schemas.knowledge import InterviewQuestionOut
 from app.services.interview_llm import evaluate_with_llm
 from app.services.interview_scoring import MAX_FOLLOW_UPS, build_report, evaluate_answer
+from app.services.knowledge_links import troubleshooting_for
 from app.services.knowledge_search import retrieve_evidence
 
 logger = logging.getLogger(__name__)
@@ -285,6 +286,26 @@ def get_session(session_id: str, db: Session = Depends(get_db)) -> InterviewSess
     return _to_out(session, _next_question(db, session))
 
 
+def _attach_troubleshooting(db: Session, report: dict) -> dict:
+    """给每题首条依据挂上排查线索，复盘时可直接看到原因与处置。"""
+    for item in report.get("perQuestion", []):
+        evidence = item.get("evidence") or []
+        if not evidence:
+            continue
+        node_id = evidence[0].get("node_id")
+        if not node_id:
+            continue
+        hint = troubleshooting_for(db, node_id)
+        if hint:
+            item["troubleshooting"] = {
+                "roles": hint["roles"],
+                "symptoms": hint["symptoms"],
+                "causes": hint["causes"],
+                "actions": hint["actions"],
+            }
+    return report
+
+
 @router.get("/{session_id}/report", response_model=InterviewReportOut)
 def get_report(session_id: str, db: Session = Depends(get_db)) -> InterviewReportOut:
     session = db.get(InterviewSession, session_id)
@@ -292,7 +313,7 @@ def get_report(session_id: str, db: Session = Depends(get_db)) -> InterviewRepor
         raise HTTPException(status_code=404, detail=f"面试会话 {session_id} 不存在")
     if _auto_skip_stale(db, session):
         db.commit()
-    return InterviewReportOut.model_validate(build_report(db, session))
+    return InterviewReportOut.model_validate(_attach_troubleshooting(db, build_report(db, session)))
 
 
 @router.post("/{session_id}/finish", response_model=InterviewSessionOut)

@@ -77,6 +77,7 @@ const ROUTE_BY_CATEGORY: Record<string, string> = {
  */
 export default function Interview() {
   const userId = useAppStore((s) => s.userId);
+  const setActivePartId = useAppStore((s) => s.setActivePartId);
 
   const [jobRole, setJobRole] = useState<string>(JOB_ROLES[0].value);
   const [questionCount, setQuestionCount] = useState(3);
@@ -253,8 +254,7 @@ export default function Interview() {
           <div>
             <h2 className="text-lg font-semibold text-slate-100">求职中心</h2>
             <p className="text-xs text-slate-500">
-              AI 模拟面试 · LLM 可用时自动评分，未配置或调用失败时降级规则评分 · 会话来自
-              POST /api/interview/sessions
+              AI 模拟面试 · LLM 可用时自动评分，未配置或调用失败时降级规则评分 · 每次作答都会保存，可随时回看
             </p>
           </div>
         </div>
@@ -553,6 +553,35 @@ export default function Interview() {
                     {item.feedback && (
                       <p className="mt-2 text-[11px] leading-5 text-slate-500">{item.feedback}</p>
                     )}
+
+                    {item.troubleshooting &&
+                      (() => {
+                        const nodes = [
+                          ...(item.troubleshooting?.symptoms ?? []),
+                          ...(item.troubleshooting?.causes ?? []),
+                          ...(item.troubleshooting?.actions ?? []),
+                        ];
+                        if (nodes.length === 0) return null;
+                        return (
+                          <div className="mt-2 border-t border-line pt-2">
+                            <p className="text-[10px] uppercase tracking-wider text-slate-600">
+                              排查线索
+                            </p>
+                            <div className="mt-1 flex flex-wrap gap-1.5">
+                              {nodes.map((node) => (
+                                <Link
+                                  key={node.id}
+                                  to="/knowledge"
+                                  onClick={() => setActivePartId(node.id)}
+                                  className="rounded border border-line bg-slate-900/40 px-1.5 py-0.5 text-[10px] text-slate-300 transition-colors hover:border-accent/40 hover:text-accent"
+                                >
+                                  {node.title}
+                                </Link>
+                              ))}
+                            </div>
+                          </div>
+                        );
+                      })()}
                     {item.followUpAnswers.length > 0 && (
                       <div className="mt-2 border-l border-line pl-3">
                         <p className="text-[10px] uppercase tracking-wider text-slate-600">

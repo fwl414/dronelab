@@ -9,6 +9,7 @@ const channel = process.env.PLAYWRIGHT_CHANNEL ?? 'msedge';
 
 export default defineConfig({
   testDir: './e2e',
+  testMatch: 'smoke.spec.ts',
   timeout: 30_000,
   expect: { timeout: 12_000 },
   fullyParallel: false,

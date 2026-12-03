@@ -1,3 +1,5 @@
+from math import isfinite
+
 import pytest
 from sqlalchemy import select
 
@@ -207,3 +209,29 @@ def test_metrics_are_deterministic_for_same_gains():
     assert first.metrics.rise_time is not None
     assert first.metrics.settling_time is not None
     assert first.metrics.steady_state_error is not None
+
+
+def test_disturbance_changes_curve_but_stays_finite():
+    scenario = SCENARIOS_BY_ID["pid_attitude"]
+    base = simulate(scenario, *scenario.reference_gains)
+    disturbed = simulate(scenario, *scenario.reference_gains, (2.0, 1.0))
+
+    assert disturbed.samples != base.samples
+    assert all(isfinite(sample.output) for sample in disturbed.samples)
+    assert disturbed.metrics.peak is not None and base.metrics.peak is not None
+    assert disturbed.metrics.peak > base.metrics.peak
+
+
+def test_api_accepts_disturbance_and_rejects_out_of_range(client, seeded):
+    payload = {
+        **_reference_gains("pid_attitude"),
+        "disturbance_time": 2.0,
+        "disturbance_magnitude": 1.0,
+    }
+    assert client.post("/api/game/pidlab/simulate", json=payload).status_code == 200
+
+    beyond = {**payload, "disturbance_time": 9.0}
+    assert client.post("/api/game/pidlab/simulate", json=beyond).status_code == 422
+
+    missing_time = {**_reference_gains("pid_attitude"), "disturbance_magnitude": 1.0}
+    assert client.post("/api/game/pidlab/simulate", json=missing_time).status_code == 422

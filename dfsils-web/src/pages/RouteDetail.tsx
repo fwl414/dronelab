@@ -1,7 +1,7 @@
-import { CheckCircle2, ChevronRight, Flame, Layers, Lock } from 'lucide-react';
+import { BookOpen, CheckCircle2, ChevronRight, Flame, Layers, Lock } from 'lucide-react';
 import { useMemo } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { findRouteById } from '../data/routes';
+import { findRouteById, isCourseNode, isTroubleshootingNode } from '../data/routes';
 import { useAppStore } from '../store/useAppStore';
 
 // 关卡导航（第 1 层）：单条路线内的关卡树
@@ -31,11 +31,19 @@ export default function RouteDetail() {
   }
 
   const Icon = route.icon;
-  const levels = nodes
-    .filter((node) => node.category === route.category)
-    .sort((a, b) => (a.difficulty ?? 0) - (b.difficulty ?? 0));
+  const routeNodes = nodes.filter(
+    (node) => node.category === route.category && isCourseNode(node),
+  );
+  // 排查链节点不进入学习路线，单独计数后引导到知识库
+  const troubleshootingCount = nodes.filter(
+    (node) => node.category === route.category && isTroubleshootingNode(node.id),
+  ).length;
+  const levels = routeNodes.sort((a, b) => (a.difficulty ?? 0) - (b.difficulty ?? 0));
   const hasProgress = progressNodes.length > 0;
-  const completedCount = levels.filter((node) => progressById.get(node.id)?.completed).length;
+  // 无题节点是纯阅读章节，不参与通关统计，也不作为解锁门槛
+  const gatedLevels = levels.filter((node) => (progressById.get(node.id)?.quizTotal ?? 0) > 0);
+  const readingCount = levels.filter((node) => progressById.get(node.id)?.quizTotal === 0).length;
+  const completedCount = gatedLevels.filter((node) => progressById.get(node.id)?.completed).length;
 
   return (
     <div className="h-full overflow-y-auto px-8 py-8">
@@ -56,8 +64,12 @@ export default function RouteDetail() {
           <h2 className="text-lg font-semibold text-slate-100">{route.title}</h2>
           <p className="text-xs text-slate-500">
             {route.desc} · {levels.length} 个关卡
-            {hasProgress ? ` · 已通关 ${completedCount}/${levels.length}` : ''} ·{' '}
-            {source === 'api' ? '来自 GET /api/knowledge' : '本地 Mock（接口未连接）'}
+            {hasProgress
+              ? ` · 已通关 ${completedCount}/${gatedLevels.length} 个练习关卡${
+                  readingCount > 0 ? ` · ${readingCount} 个阅读章节` : ''
+                }`
+              : ''}{' '}
+            · {source === 'api' ? '内容已同步' : '离线示例内容'}
           </p>
         </div>
       </div>
@@ -133,6 +145,11 @@ export default function RouteDetail() {
                       <Lock size={12} />
                       未解锁
                     </span>
+                  ) : progress && progress.quizTotal === 0 ? (
+                    <span className="flex shrink-0 items-center gap-1 text-[11px] text-sky-400">
+                      <BookOpen size={12} />
+                      阅读章节
+                    </span>
                   ) : completed ? (
                     <span className="flex shrink-0 items-center gap-1 text-[11px] text-emerald-400">
                       <CheckCircle2 size={12} />
@@ -159,6 +176,17 @@ export default function RouteDetail() {
       <p className="mt-5 text-[11px] text-slate-500">
         解锁规则：每条路线的首关默认开放；该知识点的随堂练习全部答对即通关，并解锁下一关。
       </p>
+
+      {troubleshootingCount > 0 && (
+        <p className="mt-2 text-[11px] text-slate-500">
+          这条路线另有 {troubleshootingCount} 个排查节点（现象 / 原因 / 处置），不在关卡链中，
+          可在
+          <Link to="/knowledge" className="mx-1 text-accent/80 hover:text-accent">
+            知识库
+          </Link>
+          按故障现象查阅。
+        </p>
+      )}
     </div>
   );
 }

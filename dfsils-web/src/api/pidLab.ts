@@ -67,6 +67,12 @@ export interface PidMetrics {
   stable: boolean;
 }
 
+/** 扰动：在指定时刻给被控对象一个速度冲量 */
+export interface PidDisturbance {
+  time: number;
+  magnitude: number;
+}
+
 export interface PidSimulateResult {
   scenarioId: string;
   unit: string;
@@ -188,6 +194,7 @@ export async function simulatePid(
   scenarioId: string,
   gains: PidGains,
   userId?: string | null,
+  disturbance?: PidDisturbance | null,
 ): Promise<PidSimulateResult> {
   const response = await apiFetch(`${API_BASE}/api/game/pidlab/simulate`, {
     method: 'POST',
@@ -197,6 +204,8 @@ export async function simulatePid(
       kp: gains.kp,
       ki: gains.ki,
       kd: gains.kd,
+      disturbance_time: disturbance?.time ?? null,
+      disturbance_magnitude: disturbance?.magnitude ?? null,
       user_id: userId ?? null,
     }),
   });

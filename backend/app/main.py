@@ -23,12 +23,16 @@ from app.api import (
     quizzes,
     review,
     rooms,
+    showcase,
     sitl,
+    study_plan,
     terminal,
+    twin,
     users,
     webusb_lab,
     ws_rooms,
 )
+
 from app.core.config import get_settings
 from app.core.database import Base, engine
 from app.core.observability import (
@@ -37,6 +41,7 @@ from app.core.observability import (
     unhandled_exception_handler,
 )
 from app.services.sitl import get_sitl_bridge
+from app.services.twin import get_twin_bridge
 
 configure_logging()
 settings = get_settings()
@@ -52,10 +57,15 @@ async def lifespan(_: FastAPI):
     bridge = get_sitl_bridge()
     if settings.sitl_enabled:
         await bridge.start()
+    # 真机孪生流：按日志时间轴循环广播，供数据流页面实时渲染
+    twin_bridge = get_twin_bridge()
+    if settings.twin_enabled:
+        await twin_bridge.start()
     try:
         yield
     finally:
         await bridge.stop()
+        await twin_bridge.stop()
 
 
 app = FastAPI(title=settings.app_name, version="0.1.0", lifespan=lifespan)
@@ -74,7 +84,9 @@ app.add_exception_handler(Exception, unhandled_exception_handler)
 app.include_router(health.router)
 app.include_router(auth.router)
 app.include_router(community.router)
+app.include_router(showcase.router)
 app.include_router(knowledge.router)
+app.include_router(study_plan.router)
 app.include_router(users.router)
 app.include_router(action_logs.router)
 app.include_router(interview.router)
@@ -85,6 +97,7 @@ app.include_router(ws_rooms.router)
 app.include_router(game.router)
 app.include_router(terminal.router)
 app.include_router(sitl.router)
+app.include_router(twin.router)
 app.include_router(boss.router)
 app.include_router(bugcatcher.router)
 app.include_router(badges.router)

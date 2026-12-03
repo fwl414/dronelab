@@ -33,6 +33,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
+  localStorage.setItem('dfsils.userId', 'u_1');
   localStorage.setItem(
     SESSION_KEY,
     JSON.stringify({

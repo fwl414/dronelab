@@ -59,12 +59,16 @@ export default function Review() {
   const [mistakes, setMistakes] = useState<Mistake[]>([]);
   const [timeline, setTimeline] = useState<ActionLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
+  // 区分“接口失败”和“确实没有错题”，避免失败时误报空态
+  const [error, setError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
     if (!userId) return;
     let alive = true;
     setLoading(true);
+    setError(false);
     Promise.all([fetchMistakes(userId), fetchTimeline(userId)])
       .then(([mistakeList, logs]) => {
         if (!alive) return;
@@ -72,16 +76,21 @@ export default function Review() {
         setTimeline(logs);
         setStep(0);
       })
-      .catch((error: unknown) => console.warn('复盘数据加载失败', error))
+      .catch((reason: unknown) => {
+        console.warn('复盘数据加载失败', reason);
+        if (alive) setError(true);
+      })
       .finally(() => {
         if (alive) setLoading(false);
       });
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, reloadKey]);
 
-  const completedCount = progressNodes.filter((node) => node.completed).length;
+  // 通关统计只算带随堂练习的关卡，阅读章节不计入分母
+  const quizNodes = progressNodes.filter((node) => node.quizTotal > 0);
+  const completedCount = quizNodes.filter((node) => node.completed).length;
   const weakCount = progressNodes.filter((node) => node.weak).length;
   const openMistakes = mistakes.filter((mistake) => !mistake.mastered).length;
   const current = timeline[step];
@@ -116,9 +125,9 @@ export default function Review() {
               <p className="text-[11px] uppercase tracking-wider text-slate-500">已完成关卡</p>
               <p className="mt-1 font-mono text-2xl text-slate-100">
                 {completedCount}
-                <span className="text-sm text-slate-500"> / {progressNodes.length}</span>
+                <span className="text-sm text-slate-500"> / {quizNodes.length}</span>
               </p>
-              <p className="mt-1 text-[11px] text-slate-500">随堂练习全部答对即通关</p>
+              <p className="mt-1 text-[11px] text-slate-500">练习关卡全部答对即通关</p>
             </div>
             <div className="rounded-xl border border-line bg-panel/70 px-5 py-4">
               <p className="text-[11px] uppercase tracking-wider text-slate-500">待巩固知识点</p>
@@ -147,11 +156,25 @@ export default function Review() {
                 </span>
               </div>
 
-              {!loading && mistakes.length === 0 ? (
+              {error && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-xs text-rose-300">
+                  <span>复盘数据加载失败，请确认后端已连接。</span>
+                  <button
+                    type="button"
+                    onClick={() => setReloadKey((value) => value + 1)}
+                    className="flex items-center gap-1 rounded border border-rose-500/30 px-2 py-0.5 text-[11px] text-rose-200 transition-colors hover:bg-rose-500/15"
+                  >
+                    <RotateCcw size={11} />
+                    重试
+                  </button>
+                </div>
+              )}
+
+              {!loading && !error && mistakes.length === 0 ? (
                 <p className="mt-4 rounded-lg border border-dashed border-line px-4 py-8 text-center text-xs text-slate-500">
                   还没有错题。进入关卡点击「随堂练习」作答后，答错的题目会回到这里。
                 </p>
-              ) : (
+              ) : error ? null : (
                 <ol className="mt-4 space-y-3">
                   {mistakes.map((mistake) => (
                     <li

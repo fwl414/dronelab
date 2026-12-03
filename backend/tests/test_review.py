@@ -152,3 +152,49 @@ def test_empty_mistakes_and_unknown_user(client, review_seed):
     missing_mistakes = client.get("/api/review/mistakes", params={"user_id": "u_missing"})
     assert missing_progress.status_code == 404
     assert missing_mistakes.status_code == 404
+
+
+def test_reading_node_without_quizzes_does_not_lock_next_level(client, db):
+    """无题节点是纯阅读内容：不计通关，但必须放行到下一关，否则整条路线被锁死。"""
+    db.add(User(id="u_read", username="reader", xp=0))
+    db.add_all(
+        [
+            KnowledgeNode(
+                id="kn_read",
+                node_key="software/read/intro",
+                title="纯阅读章节",
+                category="CODE",
+                difficulty=1,
+                content_markdown="只有讲解，没有练习",
+                status="PUBLISHED",
+            ),
+            KnowledgeNode(
+                id="kn_after_read",
+                node_key="software/after/second",
+                title="阅读后的关卡",
+                category="CODE",
+                difficulty=2,
+                content_markdown="有练习",
+                status="PUBLISHED",
+            ),
+            Quiz(
+                id="q_after_read",
+                node_id="kn_after_read",
+                question="题目",
+                options=["正确", "错误"],
+                answer_index=0,
+            ),
+        ]
+    )
+    db.commit()
+
+    progress = {
+        item["node_id"]: item
+        for item in client.get("/api/progress", params={"user_id": "u_read"}).json()
+    }
+
+    assert progress["kn_read"]["quiz_total"] == 0
+    assert progress["kn_read"]["completed"] is False
+    # 关键断言：阅读节点不阻塞后续关卡
+    assert progress["kn_after_read"]["unlocked"] is True
+    assert progress["kn_after_read"]["completed"] is False

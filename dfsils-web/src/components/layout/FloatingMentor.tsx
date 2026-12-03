@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { PointerEvent as ReactPointerEvent } from 'react';
 import { useAppStore } from '../../store/useAppStore';
 import Mentor from '../../pages/Mentor';
+import { ErrorBoundary } from '../ui/ErrorBoundary';
 
 /** 面板尺寸与位置：整块落 localStorage，刷新后保持上次的摆放 */
 interface PanelLayout {
@@ -81,6 +82,7 @@ type DragMode = 'move' | 'resize';
 export function FloatingMentor() {
   const open = useAppStore((s) => s.mentorOpen);
   const setMentorOpen = useAppStore((s) => s.setMentorOpen);
+  const mentorPrefill = useAppStore((s) => s.mentorPrefill);
 
   const [layout, setLayout] = useState<PanelLayout>(() => clampLayout(loadLayout()));
   const [minimized, setMinimized] = useState(false);
@@ -137,6 +139,11 @@ export function FloatingMentor() {
 
   // 正文只创建一次：拖动时布局变化不会连带重渲染提问记录
   const mentorContent = useMemo(() => <Mentor />, []);
+
+  // 教程页带着问题打开时，如果面板正处于最小化，先自动展开
+  useEffect(() => {
+    if (mentorPrefill) setMinimized(false);
+  }, [mentorPrefill]);
 
   if (!open) return null;
 
@@ -195,7 +202,7 @@ export function FloatingMentor() {
         </div>
 
         <div className="min-h-0 flex-1">
-          {mentorContent}
+          <ErrorBoundary>{mentorContent}</ErrorBoundary>
         </div>
 
         {/* 右下角缩放手柄 */}

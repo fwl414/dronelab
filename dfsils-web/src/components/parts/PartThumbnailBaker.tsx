@@ -2,6 +2,11 @@ import { Canvas, useThree } from '@react-three/fiber';
 import { useCallback, useEffect, useState } from 'react';
 import { Box3, PerspectiveCamera, Sphere, Vector3 } from 'three';
 import { AIRCRAFT_PARTS } from '../../data/aircraftParts';
+import {
+  AIRFRAME_AUX_PARTS,
+  AirframeAuxPart,
+  type AuxPartId,
+} from '../dataflow/RealAirframe';
 import { DroneModel } from '../lab/DroneModel';
 
 /**
@@ -23,6 +28,18 @@ const BAKER_CAMERA = { position: [4.2, 3, 5.1] as [number, number, number], fov:
 
 /** 环绕方位角（度）：0 为默认 3/4 视角，依次转一圈 */
 const ANGLES = [0, 90, 180, 270];
+
+/** 真机 GLB 缺的 5 件电子件：主图改用与数据流视图相同的低模，保证图物一致 */
+const AUX_PART_IDS = new Set<string>(Object.keys(AIRFRAME_AUX_PARTS));
+
+/** 低模只有厘米级，按单件实际尺寸放大到和 DroneModel 部件相近的取景范围 */
+const AUX_THUMB_SCALE: Record<AuxPartId, number> = {
+  esc_01: 6,
+  pm_01: 9,
+  rx_01: 10,
+  radio_01: 6.5,
+  vtx_01: 8,
+};
 
 /** 烘焙结果按部件 ID 缓存四个角度，同一会话内只算一次 */
 const cache = new Map<string, string[]>();
@@ -109,6 +126,16 @@ function Baker({
     bake();
     return () => window.cancelAnimationFrame(raf);
   }, [angleIndex, current, camera, gl, onBake, partIndex, scene]);
+
+  // 这 5 件在真机 GLB 里没有网格，主图直接渲染数据流视图里的同一套低模
+  if (current && AUX_PART_IDS.has(current)) {
+    const id = current as AuxPartId;
+    return (
+      <group scale={AUX_THUMB_SCALE[id]}>
+        <AirframeAuxPart id={id} />
+      </group>
+    );
+  }
 
   return (
     <DroneModel

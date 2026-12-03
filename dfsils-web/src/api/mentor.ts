@@ -1,5 +1,6 @@
 import { API_BASE } from './base';
 import { apiFetch } from './http';
+import { DEMO_MODE, isRuntimeFallback } from './demo';
 
 export interface MentorCitation {
   nodeId: string;
@@ -23,6 +24,23 @@ export interface MentorInfo {
   llmEnabled: boolean;
 }
 
+/** 排查线索：引用命中的知识点若挂在「现象 ↔ 原因 ↔ 处置」链上，一并返回 */
+export interface MentorTroubleshootingNode {
+  id: string;
+  title: string;
+  category: string;
+  difficulty: number;
+  hops: number;
+}
+
+export interface MentorTroubleshooting {
+  nodeId: string;
+  roles: string[];
+  symptoms: MentorTroubleshootingNode[];
+  causes: MentorTroubleshootingNode[];
+  actions: MentorTroubleshootingNode[];
+}
+
 export interface MentorAnswer {
   question: string;
   answer: string;
@@ -32,6 +50,7 @@ export interface MentorAnswer {
   lowEvidence: boolean;
   suggestions: string[];
   llmEnabled: boolean;
+  troubleshooting?: MentorTroubleshooting | null;
 }
 
 /** 流式收尾的完整结果：degraded 表示模型中途失败或只回空白，已切回知识库摘录 */
@@ -47,6 +66,7 @@ export interface MentorStreamMeta {
   lowEvidence: boolean;
   suggestions: string[];
   llmEnabled: boolean;
+  troubleshooting?: MentorTroubleshooting | null;
 }
 
 export interface MentorStreamHandlers {
@@ -88,7 +108,44 @@ interface ApiMentorAnswer {
   degraded?: boolean;
   /** 流式错误收尾时为 false */
   ok?: boolean;
+  troubleshooting?: ApiTroubleshooting | null;
 }
+
+interface ApiTroubleshootingNode {
+  id: string;
+  title: string;
+  category: string;
+  difficulty: number;
+  hops: number;
+}
+
+interface ApiTroubleshooting {
+  node_id: string;
+  roles: string[];
+  symptoms: ApiTroubleshootingNode[];
+  causes: ApiTroubleshootingNode[];
+  actions: ApiTroubleshootingNode[];
+}
+
+const mapTroubleshooting = (
+  item: ApiTroubleshooting | null | undefined,
+): MentorTroubleshooting | null => {
+  if (!item) return null;
+  const toNode = (node: ApiTroubleshootingNode): MentorTroubleshootingNode => ({
+    id: node.id,
+    title: node.title,
+    category: node.category,
+    difficulty: node.difficulty,
+    hops: node.hops,
+  });
+  return {
+    nodeId: item.node_id,
+    roles: item.roles,
+    symptoms: item.symptoms.map(toNode),
+    causes: item.causes.map(toNode),
+    actions: item.actions.map(toNode),
+  };
+};
 
 const mapCitation = (item: ApiMentorCitation): MentorCitation => ({
   nodeId: item.node_id,
@@ -129,6 +186,7 @@ export async function askMentor(question: string, userId?: string | null): Promi
     lowEvidence: data.low_evidence,
     suggestions: data.suggestions,
     llmEnabled: data.llm_enabled,
+    troubleshooting: mapTroubleshooting(data.troubleshooting),
   };
 }
 
@@ -141,6 +199,15 @@ export async function askMentorStream(
   userId?: string | null,
   handlers: MentorStreamHandlers = {},
 ): Promise<MentorStreamAnswer | null> {
+  if (DEMO_MODE || isRuntimeFallback()) {
+    const answer = await askMentor(question, userId);
+    const result = { ...answer, degraded: false };
+    handlers.onMeta?.(answer);
+    handlers.onDelta?.(answer.answer);
+    handlers.onDone?.(result);
+    return result;
+  }
+
   // 流式请求不重试：重发会让同一问题重复作答，且流一旦开始就不可重放
   const response = await fetch(`${API_BASE}/api/ai/mentor/ask/stream`, {
     method: 'POST',
@@ -184,6 +251,7 @@ export async function askMentorStream(
           low_evidence: boolean;
           suggestions: string[];
           llm_enabled: boolean;
+          troubleshooting?: ApiTroubleshooting | null;
         };
         handlers.onMeta?.({
           question: meta.question,
@@ -192,6 +260,7 @@ export async function askMentorStream(
           lowEvidence: meta.low_evidence,
           suggestions: meta.suggestions,
           llmEnabled: meta.llm_enabled,
+          troubleshooting: mapTroubleshooting(meta.troubleshooting),
         });
         break;
       }
@@ -213,6 +282,7 @@ export async function askMentorStream(
           suggestions: done.suggestions ?? [],
           llmEnabled: done.llm_enabled ?? false,
           degraded: done.degraded ?? false,
+          troubleshooting: mapTroubleshooting(done.troubleshooting),
         };
         result.data = answer;
         handlers.onDone?.(answer);

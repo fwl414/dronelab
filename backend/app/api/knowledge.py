@@ -5,6 +5,10 @@ from sqlalchemy.orm import Session, selectinload
 from app.core.database import get_db
 from app.models import KnowledgeNode
 from app.schemas.knowledge import (
+    KnowledgeChainCauseOut,
+    KnowledgeChainNodeOut,
+    KnowledgeChainOut,
+    KnowledgeChainsOut,
     KnowledgeCitationOut,
     KnowledgeGraphGroupOut,
     KnowledgeGraphNodeOut,
@@ -15,7 +19,7 @@ from app.schemas.knowledge import (
     KnowledgeNodeOut,
     KnowledgeSearchOut,
 )
-from app.services.knowledge_links import resolve_links
+from app.services.knowledge_links import chain_overview, resolve_links
 from app.services.knowledge_search import resolve_citation, search_knowledge_with_mode
 
 router = APIRouter(prefix="/api/knowledge", tags=["knowledge"])
@@ -107,6 +111,31 @@ def get_graph(
     )
 
 
+@router.get("/link-chains", response_model=KnowledgeChainsOut)
+def get_link_chains(db: Session = Depends(get_db)) -> KnowledgeChainsOut:
+    """排查链总览：按现象列出原因与处置，供知识库的「排查链」视图使用。"""
+    chains = chain_overview(db)
+    return KnowledgeChainsOut(
+        total=len(chains),
+        chains=[
+            KnowledgeChainOut(
+                id=chain["id"],
+                symptom=KnowledgeChainNodeOut(**chain["symptom"]),
+                causes=[
+                    KnowledgeChainCauseOut(
+                        **{key: value for key, value in cause.items() if key != "actions"},
+                        actions=[
+                            KnowledgeChainNodeOut(**action) for action in cause["actions"]
+                        ],
+                    )
+                    for cause in chain["causes"]
+                ],
+            )
+            for chain in chains
+        ],
+    )
+
+
 @router.get("/{node_id}", response_model=KnowledgeNodeDetailOut)
 def get_node(node_id: str, db: Session = Depends(get_db)) -> KnowledgeNode:
     stmt = (
@@ -139,4 +168,5 @@ def get_node_links(node_id: str, db: Session = Depends(get_db)) -> KnowledgeLink
         symptoms=[KnowledgeLinkedNodeOut(**item) for item in links["symptoms"]],
         causes=[KnowledgeLinkedNodeOut(**item) for item in links["causes"]],
         actions=[KnowledgeLinkedNodeOut(**item) for item in links["actions"]],
+        related=[KnowledgeLinkedNodeOut(**item) for item in links["related"]],
     )

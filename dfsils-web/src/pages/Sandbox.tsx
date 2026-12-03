@@ -1,5 +1,7 @@
 import { Cable, CheckCircle2, Info, Lightbulb, XCircle } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import WiringSimulator from '../components/wiring/WiringSimulator';
+import { DEMO_MODE } from '../api/demo';
 import {
   fetchWiringTasks,
   validateWiring,
@@ -33,6 +35,8 @@ export default function Sandbox() {
   const [result, setResult] = useState<WiringResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 自由接线是默认模式，闯关任务保留原有服务端判卷与 XP
+  const [mode, setMode] = useState<'free' | 'practice'>('free');
 
   useEffect(() => {
     let alive = true;
@@ -161,14 +165,42 @@ export default function Sandbox() {
           <Cable size={17} />
         </div>
         <div>
-          <h2 className="text-lg font-semibold text-slate-100">接线沙盘</h2>
+          <h2 className="text-lg font-semibold text-slate-100">接线模拟器</h2>
           <p className="text-xs text-slate-500">
-            点左侧引脚再点右侧引脚即可判卷 · 接对一对 +10 XP，本关全对额外 +20 XP
+            {DEMO_MODE
+              ? '自由摆放配件并连线，或进入闯关任务按本地规则判卷；静态演示不发放云端 XP'
+              : '自由摆放配件并连线，或进入闯关任务按引脚判卷拿 XP'}
           </p>
         </div>
       </div>
 
-      {!task ? (
+      <div className="mb-5 flex flex-wrap gap-2">
+        {(
+          [
+            { key: 'free' as const, label: '自由接线' },
+            { key: 'practice' as const, label: '闯关任务' },
+          ]
+        ).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => setMode(item.key)}
+            aria-pressed={mode === item.key}
+            className={[
+              'rounded-lg border px-4 py-1.5 text-xs transition-colors',
+              mode === item.key
+                ? 'border-accent/50 bg-accent/10 text-accent'
+                : 'border-line text-slate-400 hover:border-slate-600 hover:text-slate-200',
+            ].join(' ')}
+          >
+            {item.label}
+          </button>
+        ))}
+      </div>
+
+      {mode === 'free' && <WiringSimulator />}
+
+      {mode === 'practice' && (!task ? (
         <div className="rounded-xl border border-dashed border-line bg-panel/40 px-6 py-12 text-center">
           <p className="text-sm text-slate-400">{error ?? '正在加载接线任务…'}</p>
         </div>
@@ -311,7 +343,11 @@ export default function Sandbox() {
                   </p>
                 )}
                 {result.taskCompleted && (
-                  <p className="mt-1 text-[11px] text-emerald-200/80">本关已完成，可以去复盘中心回放。</p>
+                  <p className="mt-1 text-[11px] text-emerald-200/80">
+                    {DEMO_MODE
+                      ? '本关已完成。接线记录保留在本次浏览会话中，可去复盘中心查看，刷新后清空。'
+                      : '本关已完成，可以去复盘中心回放。'}
+                  </p>
                 )}
               </div>
             )}
@@ -337,11 +373,13 @@ export default function Sandbox() {
           </section>
 
           <p className="mt-4 text-[11px] leading-5 text-slate-500">
-            判卷规则：串口数据线必须 TX↔RX 交叉，GND 共地，电源按电平匹配。接错不扣分，但只有首次接对才计 XP；
-            所有操作写入黑匣子，可在复盘中心按时间轴回放。
+            判卷规则：串口数据线必须 TX↔RX 交叉，GND 共地，电源按电平匹配。
+            {DEMO_MODE
+              ? '静态演示不发放云端 XP；接线记录仅保留在本次浏览会话，可在复盘中心查看，刷新后清空。'
+              : '接错不扣分，但只有首次接对才计 XP；所有操作写入黑匣子，可在复盘中心按时间轴回放。'}
           </p>
         </>
-      )}
+      ))}
     </div>
   );
 }

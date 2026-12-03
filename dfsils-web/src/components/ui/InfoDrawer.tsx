@@ -1,6 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, ExternalLink, PlayCircle, Wrench, X } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowLeft, ArrowRight, ExternalLink, PlayCircle, Wrench, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import {
   fetchKnowledgeLinks,
   type KnowledgeLinkedNode,
@@ -11,6 +11,7 @@ import { findKnowledgeById } from '../../data/mockKnowledge';
 import type { KnowledgeNode, KnowledgeVideo } from '../../types';
 import { useAppStore } from '../../store/useAppStore';
 import { KnowledgeFigure } from './KnowledgeFigure';
+import { MarkdownLite } from './MarkdownLite';
 import { QuizPanel } from './QuizPanel';
 
 // 每个分类的配色，避免面板内出现“全灰”的观感
@@ -61,9 +62,9 @@ const ROLE_LABEL: Record<KnowledgeLinkRole, string> = {
   ACTION: '处置',
 };
 
-/** 现象 / 原因 / 处置 三组的展示顺序与配色，与后端 ROLE_ORDER 保持一致 */
+/** 现象 / 原因 / 处置 + 相关原理 的展示顺序与配色，与后端 ROLE_ORDER 保持一致 */
 const LINK_GROUPS: {
-  role: KnowledgeLinkRole;
+  role: KnowledgeLinkRole | 'RELATED';
   items: (links: KnowledgeLinks) => KnowledgeLinkedNode[];
   tone: string;
 }[] = [
@@ -82,7 +83,19 @@ const LINK_GROUPS: {
     items: (links) => links.actions,
     tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
   },
+  {
+    role: 'RELATED',
+    items: (links) => links.related,
+    tone: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
+  },
 ];
+
+const GROUP_LABEL: Record<KnowledgeLinkRole | 'RELATED', string> = {
+  SYMPTOM: '现象',
+  CAUSE: '原因',
+  ACTION: '处置',
+  RELATED: '相关原理',
+};
 
 /** 多视频候选优先；老数据只有单条 videoUrl 时也兼容 */
 function collectVideos(node: KnowledgeNode): KnowledgeVideo[] {
@@ -155,6 +168,9 @@ export function InfoDrawer() {
     : undefined;
   const videos = node ? collectVideos(node) : [];
   const [links, setLinks] = useState<KnowledgeLinks | null>(null);
+  // 抽屉内的浏览路径：沿着排查链跳转时记录来源，方便原路返回
+  const [trail, setTrail] = useState<{ id: string; title: string }[]>([]);
+  const navigatedRef = useRef<string | null>(null);
 
   // 排查链只来自后端；接口不可用或本地 Mock 模式下整块隐藏，不影响讲解阅读
   const nodeId = node?.id;
@@ -178,6 +194,48 @@ export function InfoDrawer() {
     };
   }, [nodeId, source]);
 
+  // 从知识库卡片或 3D 部件切换过来时重置路径；只有自己发起的跳转才保留
+  useEffect(() => {
+    if (!nodeId) {
+      setTrail([]);
+      return;
+    }
+    if (navigatedRef.current === nodeId) {
+      navigatedRef.current = null;
+      return;
+    }
+    setTrail([]);
+  }, [nodeId]);
+
+  // Esc 关闭抽屉，键盘用户不必依赖鼠标寻找关闭按钮
+  useEffect(() => {
+    if (!node) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setActivePartId(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [node, setActivePartId]);
+
+  const goTo = (id: string) => {
+    if (!node || id === node.id) return;
+    // 路径最多保留 5 步，避免长链路把抽屉撑满
+    setTrail((prev) => [...prev, { id: node.id, title: node.title }].slice(-5));
+    navigatedRef.current = id;
+    setActivePartId(id);
+  };
+
+  const goBack = () => {
+    const last = trail[trail.length - 1];
+    if (!last) return;
+    setTrail((prev) => prev.slice(0, -1));
+    navigatedRef.current = last.id;
+    setActivePartId(last.id);
+  };
+
   const linkGroups = links
     ? LINK_GROUPS.map((group) => ({ ...group, nodes: group.items(links) })).filter(
         (group) => group.nodes.length > 0,
@@ -193,7 +251,7 @@ export function InfoDrawer() {
           animate={{ x: 0, opacity: 1 }}
           exit={{ x: '100%', opacity: 0 }}
           transition={{ type: 'spring', stiffness: 260, damping: 30 }}
-          className="fixed right-0 top-0 z-40 flex h-full w-[360px] flex-col border-l border-line bg-panel/95 backdrop-blur-xl"
+          className="fixed right-0 top-0 z-40 flex h-full w-full max-w-[560px] flex-col border-l border-line bg-panel/95 backdrop-blur-xl"
         >
           {/* 头部：标题 + 关闭 */}
           <div className="flex items-start justify-between gap-3 border-b border-line px-6 py-5">
@@ -213,6 +271,11 @@ export function InfoDrawer() {
                 )}
               </div>
               <h2 className="mt-2 text-lg font-semibold text-slate-100">{node.title}</h2>
+              {source !== 'api' && (
+                <p className="mt-1 text-[11px] text-amber-300/80">
+                  离线部件简介 · 联网后显示完整知识讲解与随堂练习
+                </p>
+              )}
             </div>
             <button
               type="button"
@@ -227,9 +290,23 @@ export function InfoDrawer() {
           {/* 讲解区与练习区各自独立滚动，长文本不再挤压练习入口 */}
           <div className="flex min-h-0 flex-1 flex-col">
             <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
-              <p className="whitespace-pre-line text-sm leading-7 text-slate-300">
-                {node.content}
-              </p>
+              {trail.length > 0 && (
+                <div className="mb-4 flex flex-wrap items-center gap-1.5 border-b border-line pb-3">
+                  <button
+                    type="button"
+                    onClick={goBack}
+                    className="flex items-center gap-1 rounded border border-line bg-slate-900/40 px-2 py-1 text-[10px] text-slate-300 transition-colors hover:border-accent/40 hover:text-accent"
+                  >
+                    <ArrowLeft size={10} />
+                    返回：{trail[trail.length - 1].title}
+                  </button>
+                  <span className="text-[10px] text-slate-600">
+                    路径 {trail.length + 1} 步
+                  </span>
+                </div>
+              )}
+
+              <MarkdownLite content={node.content} />
 
               {/* 原理图解：把抽象的三相换相、桨位旋向、信号流画出来 */}
               <KnowledgeFigure node={node} />
@@ -256,14 +333,14 @@ export function InfoDrawer() {
                         <span
                           className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${group.tone}`}
                         >
-                          {ROLE_LABEL[group.role]}
+                          {GROUP_LABEL[group.role]}
                         </span>
                         <ul className="mt-1.5 space-y-1.5">
                           {group.nodes.map((item) => (
                             <li key={item.nodeId}>
                               <button
                                 type="button"
-                                onClick={() => setActivePartId(item.nodeId)}
+                                onClick={() => goTo(item.nodeId)}
                                 className="group/link flex w-full items-center gap-2 rounded-lg border border-line bg-slate-900/40 px-3 py-2 text-left transition-colors hover:border-accent/40 hover:bg-slate-900"
                               >
                                 <ArrowRight

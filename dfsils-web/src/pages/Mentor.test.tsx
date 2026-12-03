@@ -1,5 +1,6 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+﻿import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import {
   askMentorStream,
   fetchMentorInfo,
@@ -34,6 +35,14 @@ const retrievalAnswer = (overrides: Partial<MentorAnswer> = {}): MentorAnswer =>
   ...overrides,
 });
 
+/** 页面里用到 useNavigate 跳到知识库，测试需要路由上下文 */
+const renderMentor = () =>
+  render(
+    <MemoryRouter>
+      <Mentor />
+    </MemoryRouter>,
+  );
+
 /** 把一次性答案包装成 meta → delta → done 的流式调用 */
 const mockStream = (answer: MentorAnswer, degraded = false) => {
   vi.mocked(askMentorStream).mockImplementationOnce(
@@ -46,6 +55,7 @@ const mockStream = (answer: MentorAnswer, degraded = false) => {
         lowEvidence: answer.lowEvidence,
         suggestions: answer.suggestions,
         llmEnabled: answer.llmEnabled,
+        troubleshooting: answer.troubleshooting,
       });
       handlers?.onDelta?.(answer.answer);
       handlers?.onDone?.(done);
@@ -55,7 +65,13 @@ const mockStream = (answer: MentorAnswer, degraded = false) => {
 };
 
 beforeEach(() => {
-  useAppStore.setState({ userId: 'u_test', xp: 0, playerLevel: 1 });
+  useAppStore.setState({
+    userId: 'u_test',
+    xp: 0,
+    playerLevel: 1,
+    mentorOpen: false,
+    mentorPrefill: null,
+  });
   vi.mocked(fetchMentorInfo).mockReset().mockResolvedValue({
     suggestions: ['《串口与 FT232RL 转接》讲的是什么？', 'MAVLink 心跳包有什么用？'],
     llmEnabled: false,
@@ -64,8 +80,24 @@ beforeEach(() => {
 });
 
 describe('AI 导师', () => {
+  it('教程带入的问题会预填到输入框，消费后清空', async () => {
+    useAppStore
+      .getState()
+      .openMentorWithQuestion('我在学《PX4 飞控固件》的「SITL 仿真」，请讲解这一节的关键步骤和常见误区。');
+
+    renderMentor();
+
+    const input = screen.getByLabelText('向导师提问') as HTMLTextAreaElement;
+    await waitFor(() =>
+      expect(input.value).toBe(
+        '我在学《PX4 飞控固件》的「SITL 仿真」，请讲解这一节的关键步骤和常见误区。',
+      ),
+    );
+    expect(useAppStore.getState().mentorPrefill).toBeNull();
+  });
+
   it('加载模式标识与示例问题，点击示例会填入输入框', async () => {
-    render(<Mentor />);
+    renderMentor();
 
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
     expect(screen.getByText('本地检索模式')).toBeInTheDocument();
@@ -81,7 +113,7 @@ describe('AI 导师', () => {
   it('提问后展示答案、模式标签与引用来源', async () => {
     mockStream(retrievalAnswer());
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     const textarea = screen.getByLabelText('向导师提问');
@@ -119,7 +151,7 @@ describe('AI 导师', () => {
       }),
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -145,7 +177,7 @@ describe('AI 导师', () => {
       }),
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(screen.getByText('大模型已接入')).toBeInTheDocument());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -160,7 +192,7 @@ describe('AI 导师', () => {
   it('提问失败时提示重试', async () => {
     vi.mocked(askMentorStream).mockRejectedValueOnce(new Error('boom'));
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -181,7 +213,7 @@ describe('AI 导师', () => {
     vi.mocked(fetchMentorInfo).mockRejectedValueOnce(new Error('boom'));
     mockStream(retrievalAnswer());
 
-    render(<Mentor />);
+    renderMentor();
 
     expect(
       await screen.findByText('导师信息加载失败，请确认后端已启动。'),
@@ -197,7 +229,7 @@ describe('AI 导师', () => {
   });
 
   it('空白问题不会发起提问', async () => {
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     const textarea = screen.getByLabelText('向导师提问');
@@ -213,7 +245,7 @@ describe('AI 导师', () => {
     mockStream(retrievalAnswer({ question: '第一个问题', suggestions: ['新示例 A'] }));
     mockStream(retrievalAnswer({ question: '第二个问题', suggestions: ['新示例 B'] }));
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     const textarea = screen.getByLabelText('向导师提问');
@@ -252,7 +284,7 @@ describe('AI 导师', () => {
       }),
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -280,7 +312,7 @@ describe('AI 导师', () => {
       }),
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -319,7 +351,7 @@ describe('AI 导师', () => {
       },
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -348,7 +380,7 @@ describe('AI 导师', () => {
       true,
     );
 
-    render(<Mentor />);
+    renderMentor();
     await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
 
     fireEvent.change(screen.getByLabelText('向导师提问'), {
@@ -357,5 +389,50 @@ describe('AI 导师', () => {
     fireEvent.click(screen.getByRole('button', { name: '提问' }));
 
     expect(await screen.findByText('模型已降级')).toBeInTheDocument();
+  });
+
+  it('回答带排查线索，点击后打开对应知识库节点', async () => {
+    mockStream(
+      retrievalAnswer({
+        troubleshooting: {
+          nodeId: 'kn_1',
+          roles: ['CAUSE'],
+          symptoms: [
+            {
+              id: 'sym_1',
+              title: '现象：串口能打开但收不到数据',
+              category: 'PROTOCOL',
+              difficulty: 2,
+              hops: 1,
+            },
+          ],
+          causes: [],
+          actions: [
+            {
+              id: 'act_1',
+              title: '处置：对调 TX/RX',
+              category: 'PROTOCOL',
+              difficulty: 2,
+              hops: 1,
+            },
+          ],
+        },
+      }),
+    );
+
+    renderMentor();
+    await waitFor(() => expect(fetchMentorInfo).toHaveBeenCalled());
+
+    fireEvent.change(screen.getByLabelText('向导师提问'), {
+      target: { value: '串口为什么要交叉' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: '提问' }));
+
+    expect(await screen.findByText('排查线索')).toBeInTheDocument();
+    expect(screen.getByText('现象：串口能打开但收不到数据')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: /处置：对调 TX\/RX/ }));
+
+    expect(useAppStore.getState().activePartId).toBe('act_1');
   });
 });

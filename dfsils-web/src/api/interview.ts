@@ -76,6 +76,22 @@ export interface InterviewSession {
   pending_follow_up: string | null;
 }
 
+export interface InterviewTroubleshootingNode {
+  id: string;
+  title: string;
+  category: string;
+  difficulty: number;
+  hops: number;
+}
+
+/** 复盘用的排查线索：依据命中的知识点若在排查链上，给出相邻的原因与处置 */
+export interface InterviewTroubleshooting {
+  roles: string[];
+  symptoms: InterviewTroubleshootingNode[];
+  causes: InterviewTroubleshootingNode[];
+  actions: InterviewTroubleshootingNode[];
+}
+
 export interface InterviewReportQuestion {
   questionId: string;
   question: string;
@@ -89,6 +105,8 @@ export interface InterviewReportQuestion {
   lowEvidence: boolean;
   followUpAnswers: string[];
   dimension: string;
+  /** 为空表示这道题的依据没有落在排查链上 */
+  troubleshooting?: InterviewTroubleshooting | null;
 }
 
 export interface InterviewWeakNode {

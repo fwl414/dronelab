@@ -1,11 +1,14 @@
 import {
   AlertTriangle,
+  ArrowRight,
   BookOpen,
   Loader2,
   Send,
   Sparkles,
+  Wrench,
 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   askMentorStream,
   fetchMentorInfo,
@@ -22,6 +25,13 @@ type MentorEntry = MentorAnswer & {
   failed?: boolean;
 };
 
+/** 排查线索分组：与知识库抽屉保持同一套文案与配色 */
+const TROUBLE_GROUPS = [
+  { key: 'symptoms', label: '现象', tone: 'border-rose-500/30 bg-rose-500/10 text-rose-300' },
+  { key: 'causes', label: '原因', tone: 'border-amber-500/30 bg-amber-500/10 text-amber-300' },
+  { key: 'actions', label: '处置', tone: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' },
+] as const;
+
 /**
  * AI 导师（设计文档 4.5 / 进阶模块）
  * 所有问题先走本地知识库检索；配置了大模型才由模型基于片段作答，
@@ -29,6 +39,10 @@ type MentorEntry = MentorAnswer & {
  */
 export default function Mentor() {
   const userId = useAppStore((s) => s.userId);
+  const setActivePartId = useAppStore((s) => s.setActivePartId);
+  const mentorPrefill = useAppStore((s) => s.mentorPrefill);
+  const clearMentorPrefill = useAppStore((s) => s.clearMentorPrefill);
+  const navigate = useNavigate();
 
   const [info, setInfo] = useState<MentorInfo | null>(null);
   const [question, setQuestion] = useState('');
@@ -36,6 +50,16 @@ export default function Mentor() {
   const [asking, setAsking] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const nextAnswerId = useRef(0);
+  const questionRef = useRef<HTMLTextAreaElement>(null);
+
+  // 教程中心带来的问题：填入输入框后立即清空，避免下次打开时被重复覆盖
+  useEffect(() => {
+    if (!mentorPrefill) return;
+    setQuestion(mentorPrefill);
+    clearMentorPrefill();
+    // 悬浮窗可能刚从最小化恢复，等一帧再聚焦
+    window.setTimeout(() => questionRef.current?.focus(), 0);
+  }, [mentorPrefill, clearMentorPrefill]);
 
   useEffect(() => {
     let alive = true;
@@ -99,6 +123,7 @@ export default function Mentor() {
             lowEvidence: meta.lowEvidence,
             suggestions: meta.suggestions,
             llmEnabled: meta.llmEnabled,
+            troubleshooting: meta.troubleshooting,
           }));
         },
         onDelta: (text) => {
@@ -162,6 +187,7 @@ export default function Mentor() {
           </label>
           <textarea
             id="mentor-question"
+            ref={questionRef}
             value={question}
             onChange={(event) => setQuestion(event.target.value)}
             rows={3}
@@ -317,6 +343,59 @@ export default function Mentor() {
                       </li>
                     ))}
                   </ul>
+                </div>
+              )}
+
+              {entry.troubleshooting && (
+                <div className="mt-4 border-t border-line pt-3">
+                  <p className="flex items-center gap-1 text-[11px] text-slate-500">
+                    <Wrench size={11} />
+                    排查线索
+                    <span className="text-[10px] text-slate-600">
+                      （点开后可在知识库继续沿链路查看）
+                    </span>
+                  </p>
+                  <div className="mt-2 space-y-2">
+                    {TROUBLE_GROUPS.map((group) => {
+                      const nodes = entry.troubleshooting?.[group.key] ?? [];
+                      if (nodes.length === 0) return null;
+                      return (
+                        <div key={group.key}>
+                          <span
+                            className={`inline-block rounded border px-1.5 py-0.5 text-[10px] ${group.tone}`}
+                          >
+                            {group.label}
+                          </span>
+                          <div className="mt-1.5 space-y-1.5">
+                            {nodes.map((node) => (
+                              <button
+                                key={node.id}
+                                type="button"
+                                onClick={() => {
+                                  setActivePartId(node.id);
+                                  navigate('/knowledge');
+                                }}
+                                className="group/chain flex w-full items-center gap-2 rounded-lg border border-line bg-slate-900/40 px-3 py-2 text-left transition-colors hover:border-accent/40 hover:bg-slate-900"
+                              >
+                                <ArrowRight
+                                  size={11}
+                                  className="shrink-0 text-slate-600 group-hover/chain:text-accent"
+                                />
+                                <span className="min-w-0 flex-1 truncate text-[12px] text-slate-200 group-hover/chain:text-accent">
+                                  {node.title}
+                                </span>
+                                {node.hops > 1 && (
+                                  <span className="shrink-0 rounded border border-line px-1 py-0.5 text-[9px] text-slate-500">
+                                    间接
+                                  </span>
+                                )}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </article>

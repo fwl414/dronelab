@@ -1,0 +1,329 @@
+[
+  {
+    "id": "qgc",
+    "title": "QGroundControl 地面站",
+    "subtitle": "从连接飞控到航线规划",
+    "summary": "QGC 是 PX4 / ArduPilot 通用的地面站：负责固件烧录、传感器校准、参数配置、航点任务与日志分析。本篇按首次上手顺序串起完整流程。",
+    "category": "CODE",
+    "difficulty": 2,
+    "duration": "约 40 分钟",
+    "nodeKey": "tutorial/qgroundcontrol",
+    "practiceNodeIds": ["fc_01", "rc_01", "mission_01"],
+    "sourceUrl": "https://docs.qgroundcontrol.com/master/en/",
+    "prerequisites": [
+      "已装好飞控与机架的整机",
+      "一根可用的 USB 数据线",
+      "遥控器已与接收机对频"
+    ],
+    "tags": [
+      "地面站",
+      "固件烧录",
+      "传感器校准",
+      "航线"
+    ],
+    "sections": [
+      {
+        "id": "install",
+        "title": "安装与首次启动",
+        "paragraphs": [
+          "Windows 下载安装包，Linux 使用 AppImage，macOS 使用 dmg。优先选择 Stable 稳定版，Daily 版本只用于跟进新固件。",
+          "首次启动会进入设置向导，建议先只选择中文语言与单位制，固件与校准留到连接飞控后统一处理。"
+        ],
+        "notes": [
+          "QGC 的版本要能识别飞控固件版本，版本过旧会导致参数页缺项。"
+        ]
+      },
+      {
+        "id": "connect",
+        "title": "连接飞控",
+        "paragraphs": [
+          "USB 直连时在“常用设置 → 通信连接”选择对应 COM 口，波特率优先试 115200，连不上再试 921600。",
+          "走数传电台时，飞控 TELEM1 接电台，地面端接 USB 电台，波特率保持 57600 8N1，两端必须一致。",
+          "连接前务必拆桨，后续所有校准都可能触发电机转动。"
+        ],
+        "steps": [
+          "拆下螺旋桨，整机断电状态下接好 USB 或数传。",
+          "在 QGC 左上角选择正确的串口，点击连接。",
+          "连接成功后确认顶部显示电池电压、GPS 星数与解锁状态。"
+        ],
+        "notes": [
+          "一直连不上先换数据线：很多 USB 线只有供电没有数据线芯。",
+          "数传连不上时，用回环测试确认电台收发正常，再检查两端波特率与频段。"
+        ]
+      },
+      {
+        "id": "firmware",
+        "title": "固件烧录",
+        "paragraphs": [
+          "进入“固件”页，选择 PX4 稳定版并勾选“标准版”，点击烧录。烧录过程中不要断电或拔线。",
+          "烧录完成后飞控会重启，之前保存的参数可能被重置，必须重新做传感器校准。"
+        ],
+        "code": {
+          "language": "text",
+          "content": "QGC → 固件 → PX4 Pro Stable → 勾选标准版 → 烧录\n烧录完成后：重新校准 → 机架类型 → 传感器"
+        }
+      },
+      {
+        "id": "calibration",
+        "title": "传感器校准",
+        "paragraphs": [
+          "按“机架类型 → 加速度计 → 罗盘 → 水平 → 遥控器”的顺序校准，前一项不通过时后面会跟着失败。",
+          "罗盘校准要远离电机、电源线与金属台面；GPS 模块朝向要与机头一致，否则会出现航向 180° 偏差。",
+          "遥控器校准逐个拨动摇杆与开关，确保行程打满；校准完成后在“飞行模式”页把模式通道映射到 Position、Altitude 与 Offboard。"
+        ],
+        "steps": [
+          "选择机架类型（如 Generic Quadcopter）。",
+          "六面校准加速度计，每面保持静止到进度条走完。",
+          "原地旋转整机完成罗盘校准，失败就换到空旷位置重来。",
+          "按提示完成水平校准与遥控器行程校准。"
+        ],
+        "notes": [
+          "校准失败常见原因是磁场干扰与模块朝向错误，不是飞控硬件损坏。"
+        ]
+      },
+      {
+        "id": "params",
+        "title": "参数与飞行模式",
+        "paragraphs": [
+          "参数页支持搜索与分组过滤。PX4 参数全大写并使用前缀分组，例如 MPC_ 是姿态控制、EKF2_ 是状态估计、SYS_ 是系统级配置。",
+          "修改参数后部分项需要重启飞控才生效；不确定时先记录原值，再逐项修改并复飞验证。",
+          "失控保护要单独配置：遥控器失联、数传失联与低电量都应设置返航或降落动作。"
+        ],
+        "code": {
+          "language": "text",
+          "content": "MPC_XY_VEL_MAX     水平最大速度\nMPC_Z_VEL_MAX_UP  最大爬升速度\nEKF2_AID_MASK     状态估计使用的传感器源\nCOM_RC_LOSS_T     遥控失联判定时间"
+        }
+      },
+      {
+        "id": "mission",
+        "title": "航线规划与日志",
+        "paragraphs": [
+          "在 Plan 视图添加航点、设置高度与盘旋半径，上传前确认起飞点、返航高度与航点顺序。",
+          "飞行结束后在 Analyze 视图下载 .ulg 日志，可直接上传 Flight Review 查看振动、姿态跟踪与电池曲线。",
+          "日志是排查“飞得不对劲”的第一手证据，优先看 EKF 创新序列、振动峰值与控制输出是否饱和。"
+        ]
+      },
+      {
+        "id": "troubleshooting",
+        "title": "常见问题",
+        "paragraphs": [
+          "连不上：先换数据线，再核对串口与波特率；数传还要确认两端频段一致。",
+          "校准失败：换空旷位置、远离金属与电源线，并检查 GPS 朝向。",
+          "参数不生效：确认是否点“保存”，并检查该参数是否要求重启飞控。"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "px4",
+    "title": "PX4 飞控固件",
+    "subtitle": "架构、编译、SITL 与日志",
+    "summary": "PX4 是开源飞控固件：NuttX 上运行多个模块，通过 uORB 消息总线协作。本篇说明代码结构、编译烧录、SITL 仿真与参数/日志的基本用法。",
+    "category": "CODE",
+    "difficulty": 3,
+    "duration": "约 60 分钟",
+    "nodeKey": "tutorial/px4",
+    "practiceNodeIds": ["px4_01", "ekf_01", "attitude_01"],
+    "sourceUrl": "https://docs.px4.io/main/en/",
+    "prerequisites": [
+      "熟悉 Git 与命令行",
+      "了解 MAVLink 与串口",
+      "推荐先读完 QGC 教程"
+    ],
+    "tags": [
+      "飞控固件",
+      "uORB",
+      "SITL",
+      "ULog"
+    ],
+    "sections": [
+      {
+        "id": "architecture",
+        "title": "架构总览",
+        "paragraphs": [
+          "PX4 运行在 NuttX 实时操作系统上，由多个模块组成：传感器驱动、状态估计 EKF2、姿态/位置控制器、混控器与通信模块。",
+          "模块之间不直接调用，而是通过 uORB 消息总线发布与订阅话题，因此可以单独替换或新增模块。",
+          "启动脚本位于 ROMFS，定义默认加载的模块与参数；自定义启动项可在 SD 卡上的 extras 脚本中追加。"
+        ],
+        "notes": [
+          "理解 uORB 是理解 PX4 的关键：先看消息定义，再看谁发布、谁订阅。"
+        ]
+      },
+      {
+        "id": "build",
+        "title": "编译与烧录",
+        "paragraphs": [
+          "克隆仓库后必须拉取子模块，否则编译会缺少驱动与中间件。首次编译前先运行工具链安装脚本。",
+          "常用目标为 px4_fmu-v5_default，编译产物在 build 目录；upload 目标负责烧录到飞控。"
+        ],
+        "code": {
+          "language": "bash",
+          "content": "git clone https://github.com/PX4/PX4-Autopilot.git --recursive\ncd PX4-Autopilot\nbash Tools/setup/ubuntu.sh\nmake px4_fmu-v5_default\nmake px4_fmu-v5_default upload"
+        },
+        "notes": [
+          "编译报错先清理 build 目录并确认子模块完整，多数问题与工具链版本或子模块缺失有关。"
+        ]
+      },
+      {
+        "id": "sitl",
+        "title": "SITL 仿真",
+        "paragraphs": [
+          "SITL 让固件在电脑上运行，配合 Gazebo 提供物理环境，适合在没有真机时验证参数、任务与 offboard 逻辑。",
+          "启动后 QGC 通过 UDP 14550 自动连接；改完代码重新编译即可再次仿真，不需要上真机。"
+        ],
+        "code": {
+          "language": "bash",
+          "content": "make px4_sitl gazebo\n# 无图形界面时可用\nmake px4_sitl gazebo_iris__baylands"
+        },
+        "notes": [
+          "仿真里能复现的问题优先在仿真解决，真机只用于最终验证，效率更高也更安全。"
+        ]
+      },
+      {
+        "id": "params",
+        "title": "参数体系",
+        "paragraphs": [
+          "PX4 参数是扁平命名，靠前缀分组：MPC_ 姿态与位置控制、EKF2_ 状态估计、SYS_ 系统、MAV_ 通信链路。",
+          "参数修改后多数需要重启对应模块或飞控；批量改参数建议通过 QGC 参数页或 MAVLink 参数协议完成。",
+          "调参顺序通常是先机架与电机方向，再姿态率环，最后位置环，不要跳过基础检查直接改增益。"
+        ],
+        "code": {
+          "language": "text",
+          "content": "SYS_AUTOSTART      机架与启动配置\nMPC_ROLL_P         横滚角速率比例增益\nMPC_XY_P           水平位置比例增益\nEKF2_GPS_P_NOISE   GPS 位置噪声\nMAV_0_BAUD         遥测串口波特率"
+        }
+      },
+      {
+        "id": "mavlink",
+        "title": "MAVLink 与链路",
+        "paragraphs": [
+          "MAVLink 实例通过串口或 UDP 收发消息。链路带宽由波特率与消息流速率共同决定，带宽不足会表现为遥测卡顿与丢包。",
+          "数传掉线先看 MAV_0_BAUD 与地面端是否一致，再看数据流速率是否过高；必要时降低高频消息的频率而不是提高波特率。"
+        ],
+        "notes": [
+          "不要同时把所有消息都开到最高频率，链路会先饱和，地面站显示反而不完整。"
+        ]
+      },
+      {
+        "id": "logs",
+        "title": "日志分析",
+        "paragraphs": [
+          "飞行日志为 ULog 格式，可用 QGC 下载后上传 Flight Review。排查优先级：振动 → EKF 创新 → 姿态跟踪 → 电池电压 → 控制输出饱和。",
+          "振动偏大常来自桨叶不平衡、机架松动或减震垫失效；先解决机械问题，再动控制参数。"
+        ]
+      },
+      {
+        "id": "troubleshooting",
+        "title": "常见问题",
+        "paragraphs": [
+          "编译失败：确认子模块与工具链完整，清理 build 后重试。",
+          "SITL 起不来：检查 Gazebo 依赖与显卡驱动，先跑无图形界面场景。",
+          "遥测丢包：核对波特率、频段与消息频率，逐项降低数据流压力。"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "ros",
+    "title": "ROS 与 PX4 联调",
+    "subtitle": "MAVROS、话题与 Offboard",
+    "summary": "ROS 通过 MAVROS 或 uXRCE-DDS 与 PX4 交换消息，负责感知、规划与任务逻辑，飞控仍然负责底层控制。本篇覆盖环境搭建、常用话题与安全 offboard 流程。",
+    "category": "CODE",
+    "difficulty": 3,
+    "duration": "约 70 分钟",
+    "nodeKey": "tutorial/ros",
+    "practiceNodeIds": ["offboard_01", "mavlink_01"],
+    "sourceUrl": "https://docs.px4.io/main/en/ros/",
+    "prerequisites": [
+      "Linux 或 WSL2 环境",
+      "已能运行 PX4 SITL",
+      "了解 ROS2 节点与话题"
+    ],
+    "tags": [
+      "ROS2",
+      "MAVROS",
+      "Offboard",
+      "机载计算"
+    ],
+    "sections": [
+      {
+        "id": "relationship",
+        "title": "ROS 与 PX4 的关系",
+        "paragraphs": [
+          "ROS 不直接驱动电机，而是把感知、规划与任务逻辑算好，再通过 MAVLink 或微 ROS 消息下发给飞控。",
+          "ROS1/ROS2 常用 MAVROS 桥接；较新的方案使用 uXRCE-DDS 与 px4_ros_com，减少中间层开销。",
+          "控制指令最终由飞控的姿态与位置控制器执行，因此 ROS 侧必须遵守飞控的模式与失控保护规则。"
+        ]
+      },
+      {
+        "id": "install",
+        "title": "环境与连接",
+        "paragraphs": [
+          "安装 ROS2 Humble 后安装 MAVROS 与地理坐标消息包，SITL 场景直接通过 UDP 连接，真机走串口或数传。",
+          "串口连接要确认当前用户对设备有读写权限，并把波特率与飞控 MAV 配置对齐。"
+        ],
+        "code": {
+          "language": "bash",
+          "content": "sudo apt install ros-humble-mavros ros-humble-mavros-extras\nros2 launch mavros px4.launch fcu_url:=udp://:14540@127.0.0.1:14557\n# 真机串口示例\n# fcu_url:=serial:///dev/ttyUSB0:921600"
+        },
+        "notes": [
+          "权限问题用 udev 规则或用户组解决，不要长期用 sudo 跑 ROS 节点。"
+        ]
+      },
+      {
+        "id": "workspace",
+        "title": "工作空间与节点",
+        "paragraphs": [
+          "创建工作空间后把功能包放进 src，用 colcon 编译并 source 环境，再启动节点。",
+          "启动前先确认 MAVROS 已连接：/mavros/state 里的 connected 为 true 再发控制指令。"
+        ],
+        "code": {
+          "language": "bash",
+          "content": "mkdir -p ~/drone_ws/src\ncd ~/drone_ws\ncolcon build --symlink-install\nsource install/setup.bash\nros2 topic echo /mavros/state"
+        }
+      },
+      {
+        "id": "topics",
+        "title": "常用话题与消息",
+        "paragraphs": [
+          "/mavros/state 提供解锁状态、飞行模式与连接状态，是所有控制逻辑的前置检查。",
+          "/mavros/local_position/pose 给出本地位置；/mavros/setpoint_raw/local 用于下发位置或速度设定值。",
+          "检查频率与消息内容比盲目改代码更有效：频率不足或坐标系错误是 offboard 失败的最常见原因。"
+        ],
+        "code": {
+          "language": "bash",
+          "content": "ros2 topic hz /mavros/local_position/pose\nros2 topic echo /mavros/state\nros2 topic echo /mavros/setpoint_raw/local"
+        },
+        "notes": [
+          "PX4 与 ROS 的坐标系约定不同，位置控制优先用 ENU 本地坐标，避免混用 NED。"
+        ]
+      },
+      {
+        "id": "offboard",
+        "title": "Offboard 控制流程",
+        "paragraphs": [
+          "Offboard 的安全前提是持续发送设定值：一般要求不低于 2Hz，先发流再请求模式，否则飞控会拒绝进入。",
+          "一旦停止发送设定值，飞控会触发失控保护并接管，因此节点必须实现超时检测与安全退出。",
+          "首次验证应在 SITL 完成，真机测试前设置好遥控接管与紧急降落流程。"
+        ],
+        "steps": [
+          "连接飞控并确认 /mavros/state 为 connected。",
+          "以 10Hz 持续发布 setpoint_raw/local。",
+          "请求 OFFBOARD 模式，再发送解锁指令。",
+          "任务结束后切回 Position 模式，再降落并上锁。"
+        ],
+        "notes": [
+          "顺序不能颠倒：先发流、再切模式、最后解锁；任何一步失败都要立即停止。"
+        ]
+      },
+      {
+        "id": "troubleshooting",
+        "title": "常见问题",
+        "paragraphs": [
+          "Offboard 切不进去：检查设定值频率是否达到 2Hz，以及是否在请求模式前已持续发送。",
+          "位置不动或漂移：确认坐标系、定位源与 EKF 是否收敛，必要时先悬停验证。",
+          "话题没有数据：先看 MAVROS 是否连接，再检查消息流速率是否被飞控侧关闭。"
+        ]
+      }
+    ]
+  }
+]

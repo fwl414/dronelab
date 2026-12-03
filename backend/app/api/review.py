@@ -53,7 +53,8 @@ def get_progress(
     """
     关卡进度完全从黑匣子推导，不额外落库：
     - 通关：该知识点的随堂练习全部答对；
-    - 解锁：每个分类的第一关默认解锁，其余关卡需上一关通关。
+    - 解锁：每个分类的第一关默认解锁，其余关卡需上一关通关；
+    - 阅读节点：没有随堂练习的知识点不作为解锁门槛，避免把后续关卡永久锁死。
     """
     _require_user(db, user_id)
 
@@ -77,6 +78,7 @@ def get_progress(
         quiz_total = len(quiz_ids)
         quiz_correct = len(quiz_ids & correct_quiz_ids)
 
+        # 无题节点是纯阅读内容，不计通关，但必须放行到下一关
         completed = quiz_total > 0 and quiz_correct == quiz_total
         prior = previous_completed.get(node.category)
         unlocked = prior is None or prior
@@ -96,7 +98,8 @@ def get_progress(
                 weak=weak,
             )
         )
-        previous_completed[node.category] = completed
+        # 只有带随堂练习的节点才参与解锁链
+        previous_completed[node.category] = completed if quiz_total > 0 else True
 
     return result
 

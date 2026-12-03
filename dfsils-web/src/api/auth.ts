@@ -52,7 +52,24 @@ const parseAuthUser = (user: ApiAuthUser): AuthUser => ({
   level: user.level,
 });
 
-const storeSession = (data: ApiAuth, fallbackDeviceKey: string | null = null): AuthSession => {
+const currentUserId = (): string => {
+  const userId = localStorage.getItem(USER_ID_KEY);
+  if (!userId) throw new Error('学习者账号尚未就绪，请等待页面初始化完成后重试');
+  return userId;
+};
+
+const assertCurrentIdentity = (userId: string): void => {
+  if (currentUserId() !== userId) throw new Error('学习者账号已变化，请重试');
+};
+
+const storeSession = (
+  data: ApiAuth,
+  userId: string,
+  fallbackDeviceKey: string | null = null,
+): AuthSession => {
+  // 请求期间可能切换/清空学习者身份，迟到的旧响应不能污染当前会话。
+  assertCurrentIdentity(userId);
+  if (data.user.id !== userId) throw new Error('会话与当前学习者账号不一致');
   const session: AuthSession = {
     token: data.token,
     deviceKey: data.device_key ?? fallbackDeviceKey,
@@ -63,17 +80,18 @@ const storeSession = (data: ApiAuth, fallbackDeviceKey: string | null = null): A
   return session;
 };
 
-/** 读取本地会话；内容损坏或结构不符时视为未登录 */
+/** 仅复用当前学习者的本地会话；身份未就绪或内容损坏时视为未登录 */
 export function getStoredAuth(): AuthSession | null {
+  const userId = localStorage.getItem(USER_ID_KEY);
   const raw = localStorage.getItem(SESSION_KEY);
-  if (!raw) return null;
+  if (!userId || !raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (
       typeof parsed.token !== 'string' ||
       typeof parsed.expiresAt !== 'number' ||
       !parsed.user ||
-      typeof parsed.user.id !== 'string'
+      parsed.user.id !== userId
     ) {
       return null;
     }
@@ -107,72 +125,84 @@ export async function claimAccount(input: {
   username: string;
   email?: string;
 }): Promise<AuthSession> {
+  const userId = input.userId ?? currentUserId();
+  assertCurrentIdentity(userId);
   const data = await requestJson<ApiAuth>(
     `${API_BASE}/api/auth/claim`,
     jsonInit('POST', {
-      ...(input.userId ? { user_id: input.userId } : {}),
+      user_id: userId,
       username: input.username,
       ...(input.email ? { email: input.email } : {}),
     }),
   );
-  return storeSession(data);
+  return storeSession(data, userId);
 }
 
 /** 凭证换新令牌 */
 export async function exchangeToken(userId: string, deviceKey: string): Promise<AuthSession> {
+  assertCurrentIdentity(userId);
   const data = await requestJson<ApiAuth>(
     `${API_BASE}/api/auth/token`,
     jsonInit('POST', { user_id: userId, device_key: deviceKey }),
   );
-  return storeSession(data, deviceKey);
+  return storeSession(data, userId, deviceKey);
 }
 
-const resolveIdentity = async (): Promise<{ userId: string; username: string }> => {
-  const userId = localStorage.getItem(USER_ID_KEY);
-  if (!userId) throw new Error('学习者账号尚未就绪，请等待页面初始化完成后重试');
+const resolveIdentity = async (userId: string): Promise<{ userId: string; username: string }> => {
+  assertCurrentIdentity(userId);
   const profile = await fetchUser(userId);
+  assertCurrentIdentity(userId);
   if (!profile) throw new Error('本地记录的学习者账号已失效，请刷新页面重新注册');
-  return { userId: profile.id, username: profile.username };
+  if (profile.id !== userId) throw new Error('学习者账号信息不一致');
+  return { userId, username: profile.username };
 };
 
-const resolveSession = async (): Promise<AuthSession> => {
+const resolveSession = async (userId: string): Promise<AuthSession> => {
+  assertCurrentIdentity(userId);
   const stored = getStoredAuth();
   if (stored && stored.expiresAt - Date.now() > EXPIRY_MARGIN_MS) return stored;
 
   if (stored?.deviceKey) {
     try {
-      return await exchangeToken(stored.user.id, stored.deviceKey);
+      return await exchangeToken(userId, stored.deviceKey);
     } catch (error) {
       // 凭证被重置时退回认领流程；网络/服务端错误保持原样抛出
       if (!isApiError(error) || error.status !== 401) throw error;
     }
   }
 
-  const identity = await resolveIdentity();
+  const identity = await resolveIdentity(userId);
   return claimAccount({ userId: identity.userId, username: identity.username });
 };
 
-let pendingAuth: Promise<AuthSession> | null = null;
+let pendingAuth: { userId: string; task: Promise<AuthSession> } | null = null;
 
-/** 取可用会话；并发调用共用一个 Promise，避免 StrictMode 重复认领 */
+/** 同一学习者的并发调用共用 Promise；身份变化后不能复用旧账号的在途请求 */
 export function ensureAuth(): Promise<AuthSession> {
+  let userId: string;
+  try {
+    userId = currentUserId();
+  } catch (error) {
+    return Promise.reject(error);
+  }
   const stored = getStoredAuth();
   if (stored && stored.expiresAt - Date.now() > EXPIRY_MARGIN_MS) return Promise.resolve(stored);
 
-  if (!pendingAuth) {
-    const task = resolveSession();
-    pendingAuth = task;
+  if (!pendingAuth || pendingAuth.userId !== userId) {
+    const task = resolveSession(userId);
+    pendingAuth = { userId, task };
     task
       .catch(() => undefined)
       .finally(() => {
-        if (pendingAuth === task) pendingAuth = null;
+        if (pendingAuth?.task === task) pendingAuth = null;
       });
   }
-  return pendingAuth;
+  return pendingAuth.task;
 }
 
 /** 令牌被服务端判为无效时强制重新走一次凭证/认领流程 */
 const refreshAfterUnauthorized = async (session: AuthSession): Promise<AuthSession> => {
+  assertCurrentIdentity(session.user.id);
   if (session.deviceKey) {
     try {
       return await exchangeToken(session.user.id, session.deviceKey);
@@ -180,7 +210,7 @@ const refreshAfterUnauthorized = async (session: AuthSession): Promise<AuthSessi
       if (!isApiError(error) || error.status !== 401) throw error;
     }
   }
-  const identity = await resolveIdentity();
+  const identity = await resolveIdentity(session.user.id);
   return claimAccount({ userId: identity.userId, username: identity.username });
 };
 
@@ -195,6 +225,7 @@ const withAuth = (init: RequestInit, token: string): RequestInit => ({
  */
 export async function authRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
   const session = await ensureAuth();
+  assertCurrentIdentity(session.user.id);
   try {
     return await requestJson<T>(`${API_BASE}${path}`, withAuth(init, session.token));
   } catch (error) {

@@ -16,6 +16,8 @@ export interface KnowledgeVideo {
 export interface KnowledgeNode {
   /** 知识点唯一 ID，同时作为 3D 部件的选中键 */
   id: string;
+  /** 后端节点键：课程节点形如 hardware/motor，采集页为纯哈希（可选） */
+  nodeKey?: string;
   /** 显示标题 */
   title: string;
   /** 分类：硬件 / 协议 / 代码 */

@@ -1,5 +1,6 @@
 import {
   AlertTriangle,
+  BookOpen,
   CheckCircle2,
   ClipboardList,
   Flag,
@@ -45,6 +46,7 @@ import {
   type PlayResult,
 } from '../api/community';
 import { createRoom } from '../api/rooms';
+import { ROUTES, isCourseNode } from '../data/routes';
 import { useAppStore } from '../store/useAppStore';
 
 /**
@@ -123,7 +125,13 @@ function ListSkeleton() {
 /* ---------------- 发布表单 ---------------- */
 
 function PublishForm({ onPublished }: { onPublished: (entry: CommunityEntry) => void }) {
+  const knowledgeNodes = useAppStore((s) => s.knowledgeNodes);
+  const courseNodes = useMemo(
+    () => knowledgeNodes.filter((node) => node.nodeKey && isCourseNode(node)),
+    [knowledgeNodes],
+  );
   const [title, setTitle] = useState('');
+  const [nodeKey, setNodeKey] = useState('');
   const [category, setCategory] = useState('GENERAL');
   const [difficulty, setDifficulty] = useState(2);
   const [question, setQuestion] = useState('');
@@ -164,6 +172,7 @@ function PublishForm({ onPublished }: { onPublished: (entry: CommunityEntry) => 
     const input: CreateEntryInput = {
       title,
       category,
+      nodeKey: nodeKey || null,
       difficulty,
       question,
       options,
@@ -175,6 +184,7 @@ function PublishForm({ onPublished }: { onPublished: (entry: CommunityEntry) => 
     try {
       const entry = await createEntry(input);
       setTitle('');
+      setNodeKey('');
       setQuestion('');
       setOptions(['', '', '', '']);
       setAnswerIndex(0);
@@ -204,6 +214,33 @@ function PublishForm({ onPublished }: { onPublished: (entry: CommunityEntry) => 
             placeholder="例如：PX4 中 EKF2 的作用是什么？"
             className="mt-1 w-full rounded-lg border border-line bg-slate-900/60 px-3 py-2 text-sm text-slate-200 outline-none focus:border-accent/60"
           />
+        </label>
+        <label className="sm:col-span-2">
+          <span className="text-[11px] text-slate-400">关联知识点（可选）</span>
+          <select
+            value={nodeKey}
+            onChange={(event) => {
+              const key = event.target.value;
+              setNodeKey(key);
+              const node = courseNodes.find((item) => item.nodeKey === key);
+              if (node) {
+                // 选中知识点后自动带出分类与难度，保持社区题与课程口径一致
+                setCategory(node.category);
+                setDifficulty(node.difficulty ?? 2);
+              }
+            }}
+            className="mt-1 w-full rounded-lg border border-line bg-slate-900/60 px-3 py-2 text-sm text-slate-200 outline-none focus:border-accent/60"
+          >
+            <option value="">不关联知识点</option>
+            {courseNodes.map((node) => (
+              <option key={node.nodeKey} value={node.nodeKey}>
+                {node.title}
+              </option>
+            ))}
+          </select>
+          <span className="mt-1 block text-[10px] text-slate-500">
+            绑定后，作答者可直接跳到知识库查看对应讲解。
+          </span>
         </label>
         <label>
           <span className="text-[11px] text-slate-400">分类</span>
@@ -404,6 +441,8 @@ function ReviewCard({ entry, onReviewed }: { entry: AdminEntry; onReviewed: () =
 export default function Community() {
   const navigate = useNavigate();
   const userId = useAppStore((s) => s.userId);
+  const knowledgeNodes = useAppStore((s) => s.knowledgeNodes);
+  const setActivePartId = useAppStore((s) => s.setActivePartId);
 
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [authError, setAuthError] = useState<string | null>(null);
@@ -460,6 +499,19 @@ export default function Community() {
     () => entries.find((entry) => entry.id === selectedId) ?? null,
     [entries, selectedId],
   );
+  const linkedNode = selectedEntry?.nodeKey
+    ? knowledgeNodes.find((node) => node.nodeKey === selectedEntry.nodeKey)
+    : undefined;
+
+  // 社区题绑定知识点时，作答后可直接进入对应路线关卡
+  const openLinkedNode = () => {
+    if (!linkedNode) return;
+    const route = ROUTES.find((item) => item.category === linkedNode.category);
+    if (!route) return;
+    setSelectedId(null);
+    setActivePartId(linkedNode.id);
+    navigate(`/route/${route.id}`);
+  };
 
   // 令牌：等待学习者账号就绪后再认领，失败不影响公开浏览
   useEffect(() => {
@@ -952,6 +1004,18 @@ export default function Community() {
                   </button>
                 </div>
                 <EntryMeta entry={selectedEntry} />
+
+                {linkedNode && (
+                  <button
+                    type="button"
+                    onClick={openLinkedNode}
+                    className="mt-3 flex w-full items-center gap-2 rounded-lg border border-accent/25 bg-accent/5 px-3 py-2 text-left text-[11px] text-accent/90 transition-colors hover:border-accent/50 hover:bg-accent/10"
+                  >
+                    <BookOpen size={12} />
+                    <span className="flex-1">关联知识点：{linkedNode.title}</span>
+                    <span className="text-[10px] text-accent/60">去学习 →</span>
+                  </button>
+                )}
 
                 <p className="mt-3 text-[13px] leading-6 text-slate-200">{selectedEntry.question}</p>
 

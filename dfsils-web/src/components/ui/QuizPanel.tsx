@@ -21,11 +21,13 @@ export function QuizPanel({ nodeId }: QuizPanelProps) {
   const [loaded, setLoaded] = useState(false);
   const [results, setResults] = useState<Record<string, QuizAttemptResult>>({});
   const [pendingId, setPendingId] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState(false);
 
   useEffect(() => {
     let alive = true;
     setLoaded(false);
     setResults({});
+    setSubmitError(false);
     fetchNodeQuizzes(nodeId)
       .then((list) => {
         if (!alive) return;
@@ -46,6 +48,7 @@ export function QuizPanel({ nodeId }: QuizPanelProps) {
   const handleAnswer = async (quiz: Quiz, index: number) => {
     if (!userId || results[quiz.id] || pendingId) return;
     setPendingId(quiz.id);
+    setSubmitError(false);
     try {
       const result = await submitQuizAttempt(quiz.id, userId, index);
       setResults((prev) => ({ ...prev, [quiz.id]: result }));
@@ -61,6 +64,8 @@ export function QuizPanel({ nodeId }: QuizPanelProps) {
       }
     } catch (error) {
       console.warn('练习提交失败', error);
+      // 提交失败时明确提示，并保留题目以便重新作答
+      setSubmitError(true);
     } finally {
       setPendingId(null);
     }
@@ -77,6 +82,12 @@ export function QuizPanel({ nodeId }: QuizPanelProps) {
 
       {!userId && (
         <p className="mt-2 text-[11px] text-amber-400">未连接后端，作答无法记分。</p>
+      )}
+
+      {submitError && (
+        <p className="mt-2 text-[11px] text-rose-400">
+          作答提交失败，请确认后端已连接后重新选择选项重试。
+        </p>
       )}
 
       <ol className="mt-4 space-y-5">

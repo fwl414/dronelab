@@ -29,6 +29,8 @@ class CommunityEntry(Base):
     )
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     category: Mapped[str] = mapped_column(String(32), default="GENERAL", nullable=False)
+    # 关联知识库节点 key，用于作答后回链到对应知识点
+    node_key: Mapped[str | None] = mapped_column(String(120), nullable=True)
     difficulty: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     question: Mapped[str] = mapped_column(Text, nullable=False)
     options: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)

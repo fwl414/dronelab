@@ -1,8 +1,10 @@
 import {
   AlertTriangle,
+  ArrowLeft,
   CheckCircle2,
   Gauge,
   Loader2,
+  Pause,
   Play,
   RotateCcw,
   SlidersHorizontal,
@@ -10,11 +12,14 @@ import {
   Timer,
   TrendingUp,
   Waves,
+  Wind,
 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import {
   fetchPidLab,
   simulatePid,
+  type PidDisturbance,
   type PidGains,
   type PidLabOverview,
   type PidScenario,
@@ -26,14 +31,28 @@ import { useAppStore } from '../store/useAppStore';
 const CHART_WIDTH = 720;
 const CHART_HEIGHT = 260;
 const PADDING = { left: 48, right: 16, top: 16, bottom: 30 };
+/** 实时滚动窗口保留的采样点数与推进节拍 */
+const REALTIME_WINDOW = 60;
+const REALTIME_INTERVAL_MS = 80;
 
-/** 阶跃响应折线图：只画输出与目标线，控制量放到指标区文字说明 */
+/** 输出与目标线的坐标范围，静态图与实时图共用，避免切换时纵轴跳动 */
+function outputBounds(scenario: PidScenario, samples: { output: number }[]) {
+  const outputs = samples.map((sample) => sample.output);
+  const rawMax = Math.max(scenario.target, ...outputs);
+  const rawMin = Math.min(0, ...outputs);
+  const span = Math.max(rawMax - rawMin, scenario.target * 0.2, 1e-6);
+  return { yMax: rawMax + span * 0.08, yMin: rawMin - span * 0.08 };
+}
+
+/** 阶跃响应折线图：只画输出与目标线，控制量在下方单独成图 */
 function ResponseChart({
   scenario,
   result,
+  disturbanceTime,
 }: {
   scenario: PidScenario;
   result: PidSimulateResult | null;
+  disturbanceTime: number | null;
 }) {
   if (!result || result.samples.length === 0) {
     return (
@@ -44,12 +63,7 @@ function ResponseChart({
   }
 
   const samples = result.samples;
-  const outputs = samples.map((sample) => sample.output);
-  const rawMax = Math.max(scenario.target, ...outputs);
-  const rawMin = Math.min(0, ...outputs);
-  const span = Math.max(rawMax - rawMin, scenario.target * 0.2, 1e-6);
-  const yMax = rawMax + span * 0.08;
-  const yMin = rawMin - span * 0.08;
+  const { yMax, yMin } = outputBounds(scenario, samples);
 
   const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
   const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
@@ -135,6 +149,29 @@ function ResponseChart({
         target {scenario.target.toFixed(2)} {scenario.unit}
       </text>
 
+      {/* 扰动时刻 */}
+      {disturbanceTime !== null && (
+        <g>
+          <line
+            x1={x(disturbanceTime)}
+            x2={x(disturbanceTime)}
+            y1={PADDING.top}
+            y2={CHART_HEIGHT - PADDING.bottom}
+            stroke="#f59e0b"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+          <text
+            x={x(disturbanceTime) + 4}
+            y={PADDING.top + 10}
+            fill="#f59e0b"
+            fontSize={9}
+          >
+            扰动 {disturbanceTime.toFixed(1)}s
+          </text>
+        </g>
+      )}
+
       {/* 输出曲线 */}
       <polyline
         points={outputPoints}
@@ -148,6 +185,331 @@ function ResponseChart({
         输出
       </text>
     </svg>
+  );
+}
+
+/**
+ * 实时滚动窗口：按固定节拍推进采样点，只保留最近一段，
+ * 用来观察扰动进入系统后输出与控制量的动态变化。
+ */
+function RealtimeChart({
+  scenario,
+  result,
+  disturbanceTime,
+}: {
+  scenario: PidScenario;
+  result: PidSimulateResult | null;
+  disturbanceTime: number | null;
+}) {
+  const [cursor, setCursor] = useState(1);
+  const [playing, setPlaying] = useState(true);
+
+  // 每次仿真结果更新后从头播放
+  useEffect(() => {
+    setCursor(1);
+    setPlaying(true);
+  }, [result]);
+
+  useEffect(() => {
+    if (!result || !playing) return;
+    const timer = window.setInterval(() => {
+      setCursor((value) => Math.min(value + 1, result.samples.length));
+    }, REALTIME_INTERVAL_MS);
+    return () => window.clearInterval(timer);
+  }, [result, playing]);
+
+  useEffect(() => {
+    if (result && cursor >= result.samples.length) setPlaying(false);
+  }, [cursor, result]);
+
+  if (!result || result.samples.length === 0) {
+    return (
+      <div className="flex h-[260px] items-center justify-center rounded-lg border border-dashed border-line bg-slate-900/30 text-xs text-slate-500">
+        运行仿真后可在这里实时滚动观察响应
+      </div>
+    );
+  }
+
+  const samples = result.samples;
+  const end = Math.min(cursor, samples.length);
+  const start = Math.max(0, end - REALTIME_WINDOW);
+  const visible = samples.slice(start, end);
+  const { yMax, yMin } = outputBounds(scenario, samples);
+  const plotWidth = CHART_WIDTH - PADDING.left - PADDING.right;
+  const plotHeight = CHART_HEIGHT - PADDING.top - PADDING.bottom;
+  const windowStart = visible[0]?.t ?? 0;
+  const lastT = visible[visible.length - 1]?.t ?? windowStart;
+  const windowSpan = Math.max(
+    scenario.duration * (REALTIME_WINDOW / Math.max(samples.length, 1)),
+    0.5,
+  );
+  const windowEnd = Math.max(lastT, windowStart + windowSpan);
+  const x = (t: number) =>
+    PADDING.left + ((t - windowStart) / Math.max(windowEnd - windowStart, 1e-6)) * plotWidth;
+  const y = (value: number) => PADDING.top + ((yMax - value) / (yMax - yMin)) * plotHeight;
+  const points = visible
+    .map((sample) => `${x(sample.t).toFixed(1)},${y(sample.output).toFixed(1)}`)
+    .join(' ');
+  const last = visible[visible.length - 1];
+  const finished = cursor >= samples.length;
+
+  const yTicks = Array.from({ length: 4 }, (_, index) => {
+    const value = yMin + ((yMax - yMin) * index) / 3;
+    return { value, y: y(value) };
+  });
+  const xTicks = Array.from({ length: 4 }, (_, index) => {
+    const time = windowStart + ((windowEnd - windowStart) * index) / 3;
+    return { time, x: x(time) };
+  });
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
+        <span>
+          窗口 {windowStart.toFixed(1)}–{Math.min(windowEnd, scenario.duration).toFixed(1)} s · 当前{' '}
+          <span className="font-mono text-sky-300">
+            {last.output.toFixed(2)} {scenario.unit}
+          </span>
+        </span>
+        <span className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => {
+              if (finished) setCursor(1);
+              setPlaying((value) => !value);
+            }}
+            aria-label={playing ? '暂停实时回放' : '继续实时回放'}
+            className="flex items-center gap-1 rounded border border-line px-2 py-0.5 text-[10px] text-slate-400 transition-colors hover:border-slate-600"
+          >
+            {playing ? <Pause size={10} /> : <Play size={10} />}
+            {playing ? '暂停' : finished ? '重新播放' : '继续'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setCursor(1);
+              setPlaying(true);
+            }}
+            aria-label="从头播放实时曲线"
+            className="rounded border border-line px-2 py-0.5 text-[10px] text-slate-400 transition-colors hover:border-slate-600"
+          >
+            重播
+          </button>
+        </span>
+      </div>
+      <svg
+        role="img"
+        aria-label="实时滚动响应曲线"
+        viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
+        className="w-full rounded-lg border border-line bg-slate-950/60"
+      >
+        {yTicks.map((tick) => (
+          <g key={`rt-y-${tick.value}`}>
+            <line
+              x1={PADDING.left}
+              x2={CHART_WIDTH - PADDING.right}
+              y1={tick.y}
+              y2={tick.y}
+              stroke="#1e293b"
+              strokeWidth={1}
+            />
+            <text x={PADDING.left - 8} y={tick.y + 3} fill="#64748b" fontSize={9} textAnchor="end">
+              {tick.value.toFixed(2)}
+            </text>
+          </g>
+        ))}
+        {xTicks.map((tick) => (
+          <text
+            key={`rt-x-${tick.time}`}
+            x={tick.x}
+            y={CHART_HEIGHT - PADDING.bottom + 14}
+            fill="#64748b"
+            fontSize={9}
+            textAnchor="middle"
+          >
+            {tick.time.toFixed(1)}s
+          </text>
+        ))}
+
+        <line
+          x1={PADDING.left}
+          x2={CHART_WIDTH - PADDING.right}
+          y1={y(scenario.target)}
+          y2={y(scenario.target)}
+          stroke="#22d3ee"
+          strokeWidth={1.2}
+          strokeDasharray="6 4"
+        />
+
+        {disturbanceTime !== null &&
+          disturbanceTime >= windowStart &&
+          disturbanceTime <= windowEnd && (
+            <line
+              x1={x(disturbanceTime)}
+              x2={x(disturbanceTime)}
+              y1={PADDING.top}
+              y2={CHART_HEIGHT - PADDING.bottom}
+              stroke="#f59e0b"
+              strokeWidth={1}
+              strokeDasharray="3 3"
+            />
+          )}
+
+        <polyline
+          points={points}
+          fill="none"
+          stroke="#38bdf8"
+          strokeWidth={2}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        <circle cx={x(last.t)} cy={y(last.output)} r={3} fill="#7dd3fc" />
+        <text x={PADDING.left + 4} y={PADDING.top + 10} fill="#7dd3fc" fontSize={10}>
+          输出（滚动窗口）
+        </text>
+      </svg>
+    </div>
+  );
+}
+
+/**
+ * 控制量图：画 ±执行器上限参考线，饱和采样用红点标出，
+ * 底部色条标出饱和时段，便于把「参数过激」与「响应变慢」区分开。
+ */
+function ControlChart({
+  scenario,
+  result,
+  disturbanceTime,
+}: {
+  scenario: PidScenario;
+  result: PidSimulateResult | null;
+  disturbanceTime: number | null;
+}) {
+  if (!result || result.samples.length === 0) {
+    return (
+      <div className="flex h-[150px] items-center justify-center rounded-lg border border-dashed border-line bg-slate-900/30 text-[11px] text-slate-500">
+        运行仿真后这里显示控制量与执行器饱和区间
+      </div>
+    );
+  }
+
+  const height = 180;
+  const padding = { left: 48, right: 16, top: 14, bottom: 24 };
+  const samples = result.samples;
+  const limit = scenario.actuatorLimit;
+  const yMax = limit * 1.15;
+  const yMin = -limit * 1.15;
+  const plotWidth = CHART_WIDTH - padding.left - padding.right;
+  const plotHeight = height - padding.top - padding.bottom;
+  const x = (t: number) => padding.left + (t / scenario.duration) * plotWidth;
+  const y = (value: number) => padding.top + ((yMax - value) / (yMax - yMin)) * plotHeight;
+  const points = samples
+    .map((sample) => `${x(sample.t).toFixed(1)},${y(sample.control).toFixed(1)}`)
+    .join(' ');
+  const saturated = samples.filter(
+    (sample) => Math.abs(sample.control) >= limit - 1e-6,
+  );
+
+  // 把连续饱和采样合并成时间区间
+  const runs: { start: number; end: number }[] = [];
+  let runStart: number | null = null;
+  samples.forEach((sample, index) => {
+    const isSaturated = Math.abs(sample.control) >= limit - 1e-6;
+    if (isSaturated && runStart === null) runStart = index;
+    if (!isSaturated && runStart !== null) {
+      runs.push({ start: samples[runStart].t, end: samples[index - 1].t });
+      runStart = null;
+    } else if (isSaturated && index === samples.length - 1 && runStart !== null) {
+      runs.push({ start: samples[runStart].t, end: sample.t });
+      runStart = null;
+    }
+  });
+
+  const yTicks = [yMin, -limit, 0, limit, yMax].map((value) => ({ value, y: y(value) }));
+
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between text-[10px] text-slate-500">
+        <span className="flex items-center gap-1">
+          <Waves size={10} className="text-amber-300" />
+          控制量（执行器上限 ±{limit} {scenario.unit === 'rad' ? 'N·m' : 'N'}）
+        </span>
+        <span>
+          饱和采样 {saturated.length}/{samples.length}
+        </span>
+      </div>
+      <svg
+        role="img"
+        aria-label="控制量与饱和区间"
+        viewBox={`0 0 ${CHART_WIDTH} ${height}`}
+        className="w-full rounded-lg border border-line bg-slate-950/60"
+      >
+        {yTicks.map((tick) => (
+          <g key={`ctrl-y-${tick.value}`}>
+            <line
+              x1={padding.left}
+              x2={CHART_WIDTH - padding.right}
+              y1={tick.y}
+              y2={tick.y}
+              stroke={Math.abs(tick.value) === limit ? '#7f1d1d' : '#1e293b'}
+              strokeWidth={1}
+              strokeDasharray={Math.abs(tick.value) === limit ? '4 3' : undefined}
+            />
+            <text
+              x={padding.left - 8}
+              y={tick.y + 3}
+              fill="#64748b"
+              fontSize={9}
+              textAnchor="end"
+            >
+              {tick.value.toFixed(1)}
+            </text>
+          </g>
+        ))}
+
+        {disturbanceTime !== null && (
+          <line
+            x1={x(disturbanceTime)}
+            x2={x(disturbanceTime)}
+            y1={padding.top}
+            y2={height - padding.bottom}
+            stroke="#f59e0b"
+            strokeWidth={1}
+            strokeDasharray="3 3"
+          />
+        )}
+
+        <polyline
+          points={points}
+          fill="none"
+          stroke="#fbbf24"
+          strokeWidth={1.6}
+          strokeLinejoin="round"
+          strokeLinecap="round"
+        />
+        {saturated.map((sample, index) => (
+          <circle
+            key={`sat-${index}`}
+            cx={x(sample.t)}
+            cy={y(sample.control)}
+            r={2}
+            fill="#fb7185"
+          />
+        ))}
+
+        {runs.map((run, index) => (
+          <rect
+            key={`run-${index}`}
+            x={x(run.start)}
+            y={height - padding.bottom - 3}
+            width={Math.max(x(run.end) - x(run.start), 1.5)}
+            height={3}
+            fill="#fb7185"
+            opacity={0.8}
+          />
+        ))}
+      </svg>
+    </div>
   );
 }
 
@@ -193,13 +555,24 @@ function MetricCard({
 export default function PidLab() {
   const userId = useAppStore((s) => s.userId);
   const setUser = useAppStore((s) => s.setUser);
+  /** 深链参数：从 3D 实验室的飞控课过来时指定场景，并显示返回入口 */
+  const [searchParams] = useSearchParams();
+  const requestedId = searchParams.get('scenario');
+  const fromLab = searchParams.get('from') === 'lab';
 
   const [overview, setOverview] = useState<PidLabOverview | null>(null);
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [scenarioNotice, setScenarioNotice] = useState<string | null>(null);
   const [gains, setGains] = useState<PidGains | null>(null);
   const [result, setResult] = useState<PidSimulateResult | null>(null);
+  // 图上扰动标注必须来自产生这条曲线的那次运行，而不是正在编辑的滑杆值
+  const [resultDisturbance, setResultDisturbance] = useState<PidDisturbance | null>(null);
   const [running, setRunning] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 曲线查看模式与扰动参数：扰动强度为 0 时不提交扰动
+  const [view, setView] = useState<'static' | 'realtime'>('static');
+  const [disturbanceTime, setDisturbanceTime] = useState(1.5);
+  const [disturbanceMagnitude, setDisturbanceMagnitude] = useState(0);
 
   useEffect(() => {
     let alive = true;
@@ -207,7 +580,16 @@ export default function PidLab() {
       .then((data) => {
         if (!alive) return;
         setOverview(data);
-        setActiveId((current) => current ?? data.scenarios[0]?.id ?? null);
+        // 深链进入：优先选中请求的场景；ID 不存在时提示并落到第一个可用场景
+        const requested = requestedId
+          ? (data.scenarios.find((scenario) => scenario.id === requestedId) ?? null)
+          : null;
+        setScenarioNotice(
+          requestedId && !requested
+            ? `没有找到场景「${requestedId}」，已切到可用场景，请从左侧列表重新选择。`
+            : null,
+        );
+        setActiveId(requested?.id ?? data.scenarios[0]?.id ?? null);
       })
       .catch((reason: unknown) => {
         console.warn('PID 场景加载失败', reason);
@@ -216,7 +598,7 @@ export default function PidLab() {
     return () => {
       alive = false;
     };
-  }, [userId]);
+  }, [userId, requestedId]);
 
   const active = useMemo(
     () => overview?.scenarios.find((scenario) => scenario.id === activeId) ?? null,
@@ -227,6 +609,10 @@ export default function PidLab() {
     if (!active) return;
     setGains({ kp: active.kp.default, ki: active.ki.default, kd: active.kd.default });
     setResult(null);
+    setResultDisturbance(null);
+    setDisturbanceTime(Number((active.duration / 2).toFixed(1)));
+    setDisturbanceMagnitude(0);
+    setView('static');
     // 只跟随场景切换重置；仿真后 overview 更新不应清掉结果
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active?.id]);
@@ -235,6 +621,10 @@ export default function PidLab() {
     setActiveId(scenario.id);
     setGains({ kp: scenario.kp.default, ki: scenario.ki.default, kd: scenario.kd.default });
     setResult(null);
+    setResultDisturbance(null);
+    setDisturbanceTime(Number((scenario.duration / 2).toFixed(1)));
+    setDisturbanceMagnitude(0);
+    setView('static');
     setError(null);
   };
 
@@ -242,6 +632,7 @@ export default function PidLab() {
     if (!active) return;
     setGains({ kp: active.kp.default, ki: active.ki.default, kd: active.kd.default });
     setResult(null);
+    setResultDisturbance(null);
   };
 
   const updateGain = (key: keyof PidGains, value: number) => {
@@ -253,8 +644,13 @@ export default function PidLab() {
     setError(null);
     setRunning(true);
     try {
-      const simulated = await simulatePid(active.id, gains, userId);
+      const disturbance: PidDisturbance | null =
+        disturbanceMagnitude !== 0
+          ? { time: disturbanceTime, magnitude: disturbanceMagnitude }
+          : null;
+      const simulated = await simulatePid(active.id, gains, userId, disturbance);
       setResult(simulated);
+      setResultDisturbance(disturbance);
       setOverview((prev) => {
         if (!prev) return prev;
         const scenarios = prev.scenarios.map((scenario) =>
@@ -297,6 +693,15 @@ export default function PidLab() {
             拖动 Kp / Ki / Kd，观察阶跃响应的超调、上升时间与稳态误差
           </p>
         </div>
+        {fromLab && (
+          <Link
+            to="/lab"
+            className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-line bg-slate-900/40 px-3 py-1.5 text-[11px] text-slate-300 transition-colors hover:border-slate-500 hover:text-slate-100"
+          >
+            <ArrowLeft size={13} />
+            返回 3D 实验室
+          </Link>
+        )}
       </div>
 
       {!userId && (
@@ -314,6 +719,15 @@ export default function PidLab() {
         </p>
       )}
 
+      {userId && scenarioNotice && (
+        <p
+          role="status"
+          className="mb-4 rounded-lg border border-amber-500/30 bg-amber-500/10 px-4 py-2 text-xs text-amber-200"
+        >
+          {scenarioNotice}
+        </p>
+      )}
+
       {userId && (
         <div className="grid gap-5 xl:grid-cols-[320px_minmax(0,1fr)]">
           {/* 场景列表 */}
@@ -325,7 +739,9 @@ export default function PidLab() {
               </span>
             </div>
             <p className="mt-1 text-[11px] text-slate-500">
-              每个对象首次达标 +{overview?.xpPerScenario ?? 30} XP，反复试参不扣分
+              {overview?.xpPerScenario
+                ? `每个对象首次达标 +${overview.xpPerScenario} XP，反复试参不扣分`
+                : '静态演示不发放 XP，调参记录保留在本次浏览会话中'}
             </p>
 
             <ol className="mt-4 space-y-2">
@@ -392,9 +808,54 @@ export default function PidLab() {
 
                 <p className="mt-3 text-[11px] leading-5 text-slate-500">{active.description}</p>
 
-                {/* 曲线 */}
+                {/* 曲线：整段 / 实时滚动 + 控制量饱和 */}
                 <div className="mt-4">
-                  <ResponseChart scenario={active} result={result} />
+                  <div className="mb-2 flex items-center justify-between">
+                    <p className="text-[11px] text-slate-500">输出响应</p>
+                    <div className="flex items-center gap-1">
+                      {(
+                        [
+                          { key: 'static' as const, label: '整段' },
+                          { key: 'realtime' as const, label: '实时滚动' },
+                        ]
+                      ).map((item) => (
+                        <button
+                          key={item.key}
+                          type="button"
+                          onClick={() => setView(item.key)}
+                          aria-pressed={view === item.key}
+                          className={[
+                            'rounded border px-2 py-0.5 text-[10px] transition-colors',
+                            view === item.key
+                              ? 'border-accent/50 bg-accent/10 text-accent'
+                              : 'border-line text-slate-500 hover:border-slate-600',
+                          ].join(' ')}
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                  {view === 'static' ? (
+                    <ResponseChart
+                      scenario={active}
+                      result={result}
+                      disturbanceTime={resultDisturbance?.time ?? null}
+                    />
+                  ) : (
+                    <RealtimeChart
+                      scenario={active}
+                      result={result}
+                      disturbanceTime={resultDisturbance?.time ?? null}
+                    />
+                  )}
+                  <div className="mt-3">
+                    <ControlChart
+                      scenario={active}
+                      result={result}
+                      disturbanceTime={resultDisturbance?.time ?? null}
+                    />
+                  </div>
                 </div>
 
                 {/* 参数滑杆 */}
@@ -431,6 +892,75 @@ export default function PidLab() {
                       <p className="mt-1 text-[10px] leading-4 text-slate-500">{hint}</p>
                     </div>
                   ))}
+                </div>
+
+                {/* 扰动注入：模拟侧风或磕碰，观察恢复过程是否过慢或饱和 */}
+                <div className="mt-4 rounded-lg border border-line bg-slate-900/30 px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <p className="flex items-center gap-1.5 text-[11px] font-medium text-slate-300">
+                      <Wind size={12} className="text-accent" />
+                      扰动注入
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => setDisturbanceMagnitude(0)}
+                      disabled={disturbanceMagnitude === 0}
+                      className="rounded border border-line px-2 py-0.5 text-[10px] text-slate-400 transition-colors hover:border-slate-600 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      清除扰动
+                    </button>
+                  </div>
+                  <div className="mt-2 grid gap-3 sm:grid-cols-2">
+                    <div>
+                      <div className="flex items-baseline justify-between">
+                        <label
+                          htmlFor={`${active.id}-disturbance-time`}
+                          className="text-[11px] text-slate-400"
+                        >
+                          扰动时刻
+                        </label>
+                        <span className="font-mono text-[11px] text-amber-300">
+                          {disturbanceTime.toFixed(1)} s
+                        </span>
+                      </div>
+                      <input
+                        id={`${active.id}-disturbance-time`}
+                        type="range"
+                        min={0}
+                        max={active.duration}
+                        step={0.1}
+                        value={disturbanceTime}
+                        onChange={(event) => setDisturbanceTime(Number(event.target.value))}
+                        className="mt-1.5 w-full accent-amber-400"
+                      />
+                    </div>
+                    <div>
+                      <div className="flex items-baseline justify-between">
+                        <label
+                          htmlFor={`${active.id}-disturbance-magnitude`}
+                          className="text-[11px] text-slate-400"
+                        >
+                          扰动强度
+                        </label>
+                        <span className="font-mono text-[11px] text-amber-300">
+                          {disturbanceMagnitude.toFixed(2)} {active.unit}/s
+                        </span>
+                      </div>
+                      <input
+                        id={`${active.id}-disturbance-magnitude`}
+                        type="range"
+                        min={-Number(active.actuatorLimit)}
+                        max={Number(active.actuatorLimit)}
+                        step={0.05}
+                        value={disturbanceMagnitude}
+                        onChange={(event) => setDisturbanceMagnitude(Number(event.target.value))}
+                        className="mt-1.5 w-full accent-amber-400"
+                      />
+                    </div>
+                  </div>
+                  <p className="mt-1.5 text-[10px] leading-4 text-slate-500">
+                    正值与目标方向同向，负值反向；强度为 0 时不注入扰动。用于检验抗扰与恢复速度。
+                  </p>
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center gap-2">

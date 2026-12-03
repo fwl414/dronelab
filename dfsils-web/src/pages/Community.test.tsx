@@ -141,6 +141,31 @@ describe('社区广场', () => {
     expect(screen.getByText('答对 +10 XP')).toBeInTheDocument();
   });
 
+  it('题目绑定知识点后可在详情里回链到知识库', async () => {
+    vi.mocked(fetchEntries).mockResolvedValueOnce([{ ...entry, nodeKey: 'hardware/motor' }]);
+    useAppStore.setState({
+      activePartId: null,
+      knowledgeNodes: [
+        {
+          id: 'motor_01',
+          title: '无刷电机',
+          category: 'HARDWARE',
+          difficulty: 2,
+          content: '',
+          nodeKey: 'hardware/motor',
+        },
+      ],
+    });
+
+    renderCommunity();
+    fireEvent.click(await screen.findByText('电调信号线该接在哪'));
+
+    const link = screen.getByRole('button', { name: /关联知识点：无刷电机/ });
+    fireEvent.click(link);
+
+    expect(useAppStore.getState().activePartId).toBe('motor_01');
+  });
+
   it('普通学习者看不到审核台', async () => {
     renderCommunity();
 

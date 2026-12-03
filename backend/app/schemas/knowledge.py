@@ -28,6 +28,7 @@ class KnowledgeNodeOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: str
+    node_key: str | None = None
     title: str
     category: str
     difficulty: int
@@ -128,8 +129,7 @@ class KnowledgeLinksOut(BaseModel):
     """某个知识点的现象 / 原因 / 处置 双向链接。
 
     roles 表示当前节点在链路中的角色（SYMPTOM / CAUSE / ACTION），
-    其余三个列表是相邻节点；同一个节点既是原因又能直接处置时，
-    causes 与 actions 会同时非空。
+    其余四个列表是相邻节点；related 是不属于排查链的原理类知识点。
     """
 
     node_id: str
@@ -137,3 +137,46 @@ class KnowledgeLinksOut(BaseModel):
     symptoms: list[KnowledgeLinkedNodeOut] = []
     causes: list[KnowledgeLinkedNodeOut] = []
     actions: list[KnowledgeLinkedNodeOut] = []
+    related: list[KnowledgeLinkedNodeOut] = []
+
+
+class KnowledgeChainNodeOut(BaseModel):
+    id: str
+    title: str
+    category: str
+    difficulty: int
+
+
+class KnowledgeChainCauseOut(KnowledgeChainNodeOut):
+    actions: list[KnowledgeChainNodeOut] = []
+
+
+class KnowledgeChainOut(BaseModel):
+    """总览视图里的一条完整排查链：现象 → 原因 → 处置。"""
+
+    id: str
+    symptom: KnowledgeChainNodeOut
+    causes: list[KnowledgeChainCauseOut] = []
+
+
+class KnowledgeChainsOut(BaseModel):
+    total: int
+    chains: list[KnowledgeChainOut] = []
+
+
+class TroubleshootingNodeOut(BaseModel):
+    id: str
+    title: str
+    category: str
+    difficulty: int
+    hops: int = 1
+
+
+class TroubleshootingOut(BaseModel):
+    """复用到导师引用与面试依据的排查线索：只含现象 / 原因 / 处置。"""
+
+    node_id: str
+    roles: list[str] = []
+    symptoms: list[TroubleshootingNodeOut] = []
+    causes: list[TroubleshootingNodeOut] = []
+    actions: list[TroubleshootingNodeOut] = []

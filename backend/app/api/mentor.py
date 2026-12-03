@@ -90,6 +90,7 @@ def ask_mentor(payload: MentorAskIn, db: Session = Depends(get_db)) -> MentorAsk
         low_evidence=result["low_evidence"],
         suggestions=result["suggestions"],
         llm_enabled=result["llm_enabled"],
+        troubleshooting=result.get("troubleshooting"),
     )
 
 

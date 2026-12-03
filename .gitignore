@@ -6,6 +6,9 @@ venv/
 # 构建产物
 dist/
 build/
+# 上一次全栈构建的备份产物与历史打包：体积大且可重新构建
+dfsils-web/dist.fullstack.bak/
+dfsils-web/dist-*.zip
 *.tsbuildinfo
 # tsc -b 会把 TS 配置编译成同名 JS/DTS，属于产物而非源码
 dfsils-web/vite.config.js

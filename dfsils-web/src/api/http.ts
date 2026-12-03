@@ -6,6 +6,8 @@
  * 幂等请求（GET/HEAD/OPTIONS）最多 3 次，写请求最多 2 次，避免重复提交。
  */
 
+import { demoResponse, isRuntimeFallback, markRuntimeFallback } from './demo';
+
 export class ApiError extends Error {
   readonly status: number;
 
@@ -71,6 +73,27 @@ export async function apiFetch(
   init?: RequestInit,
   options: RetryOptions = {},
 ): Promise<Response> {
+  // 演示模式：静态托管没有后端时直接返回本地数据
+  const demo = demoResponse(input, init);
+  if (demo) return demo;
+
+  // 已确认后端不可达时熔断，避免每个调用再重试两三次拖慢离线体验
+  if (isRuntimeFallback()) {
+    const local = demoResponse(input, init, true);
+    if (local) return local;
+  }
+
+  /**
+   * 运行时兜底：全栈构建（VITE_API_BASE 指向公网后端）在后端不可达时，
+   * 用同一份本地演示数据顶上，保证公开链接永远可点、可演示。
+   * 只在重试全部失败后调用，不会掩盖正常的 4xx 业务错误。
+   */
+  const runtimeFallback = (): Response | null => {
+    const local = demoResponse(input, init, true);
+    if (local) markRuntimeFallback();
+    return local;
+  };
+
   const method = (init?.method ?? 'GET').toUpperCase();
   const maxAttempts = options.maxAttempts ?? (isIdempotentMethod(method) ? 3 : 2);
   const baseDelay = options.baseDelayMs ?? BASE_DELAY_MS;
@@ -81,9 +104,22 @@ export async function apiFetch(
   for (;;) {
     try {
       const response = await send();
-      if (!RETRYABLE_STATUS.has(response.status) || attempt >= maxAttempts) return response;
+      if (!RETRYABLE_STATUS.has(response.status) || attempt >= maxAttempts) {
+        // 网关类错误在重试耗尽后同样降级，而不是把 502/503/504 抛给页面
+        if (RETRYABLE_STATUS.has(response.status)) {
+          const local = runtimeFallback();
+          if (local) return local;
+        }
+        return response;
+      }
     } catch (error) {
-      if (isAbortError(error) || attempt >= maxAttempts) throw error;
+      if (isAbortError(error)) throw error;
+      if (attempt >= maxAttempts) {
+        // 网络层彻底失败（断网、DNS 失败、连接被拒）→ 降级到本地演示数据
+        const local = runtimeFallback();
+        if (local) return local;
+        throw error;
+      }
     }
 
     const backoff = Math.min(baseDelay * 2 ** (attempt - 1), MAX_BACKOFF_MS);

@@ -149,7 +149,19 @@ def list_scenarios(
 def run_simulation(payload: PidSimulateIn, db: Session = Depends(get_db)) -> PidSimulateOut:
     user = _require_user(db, payload.user_id) if payload.user_id else None
     scenario = _require_scenario(payload.scenario_id)
-    result = simulate(scenario, payload.kp, payload.ki, payload.kd)
+
+    disturbance: tuple[float, float] | None = None
+    if payload.disturbance_magnitude:
+        if payload.disturbance_time is None:
+            raise HTTPException(status_code=422, detail="注入扰动时必须提供扰动时刻")
+        if payload.disturbance_time > scenario.duration:
+            raise HTTPException(
+                status_code=422,
+                detail=f"扰动时刻需在 0-{scenario.duration:.0f}s 之间",
+            )
+        disturbance = (payload.disturbance_time, payload.disturbance_magnitude)
+
+    result = simulate(scenario, payload.kp, payload.ki, payload.kd, disturbance)
 
     best_score = result.score
     attempts = 0

@@ -67,6 +67,8 @@ class ParticipantState:
     correct_count: int = 0
     total_ms: int = 0
     answered_index: int = -1
+    selected_index: int | None = None
+    last_gain: int = 0
     connected: bool = False
 
 
@@ -144,9 +146,11 @@ class RoomManager:
 
     def detach(self, state: RoomState, conn: RoomConnection, db: Session) -> None:
         current = state.connections.get(conn.user_id)
-        if current is conn:
-            state.connections.pop(conn.user_id, None)
         conn.connected = False
+        # 被重连替换的旧连接只能清理自己，不能改变新连接的在线状态。
+        if current is not conn:
+            return
+        state.connections.pop(conn.user_id, None)
         participant = state.participants.get(conn.user_id)
         if participant is not None:
             participant.connected = False
@@ -236,9 +240,9 @@ class RoomManager:
     def state_payload(self, state: RoomState) -> dict:
         return {"type": "state", "room": self._room_payload(state)}
 
-    def question_payload(self, state: RoomState) -> dict:
+    def question_payload(self, state: RoomState, user_id: str | None = None) -> dict:
         question = state.questions[state.current_index]
-        return {
+        payload = {
             "type": "question",
             "index": state.current_index,
             "total": len(state.questions),
@@ -253,6 +257,22 @@ class RoomManager:
                 "source": question.source,
             },
         }
+        # 断线重连时让本人恢复本题的作答反馈，避免重复提交后只收到“已作答”。
+        participant = state.participants.get(user_id) if user_id else None
+        if (
+            participant is not None
+            and participant.answered_index == state.current_index
+            and participant.selected_index is not None
+        ):
+            payload["your_answer"] = {
+                "index": state.current_index,
+                "selected_index": participant.selected_index,
+                "answer_index": question.answer_index,
+                "correct": participant.selected_index == question.answer_index,
+                "gain": participant.last_gain,
+                "score": participant.score,
+            }
+        return payload
 
     def finished_payload(self, state: RoomState) -> dict:
         return {
@@ -290,7 +310,11 @@ class RoomManager:
         participant = state.participants.get(conn.user_id)
         if participant is None:
             return "你不在该房间", {}
-        index = state.current_index
+        index = message.get("question_index")
+        if isinstance(index, bool) or not isinstance(index, int):
+            return "题号不合法", {}
+        if index != state.current_index:
+            return "题号与当前题目不一致", {}
         if participant.answered_index == index:
             return "本题已作答", {}
         question = state.questions[index]
@@ -313,6 +337,8 @@ class RoomManager:
         participant.correct_count += 1 if correct else 0
         participant.total_ms += elapsed_ms
         participant.answered_index = index
+        participant.selected_index = selected
+        participant.last_gain = gain
         return None, {
             "index": index,
             "selected_index": selected,

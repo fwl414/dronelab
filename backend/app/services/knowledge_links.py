@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 
 from app.models.knowledge import (
     LINK_CAUSE_ACTION,
+    LINK_RELATED,
     LINK_SYMPTOM_CAUSE,
     KnowledgeLink,
     KnowledgeNode,
@@ -121,7 +122,7 @@ def _dump(collector: _Collector, nodes: dict[str, KnowledgeNode]) -> list[dict]:
 
 
 def resolve_links(db: Session, node_id: str) -> dict | None:
-    """返回 {node_id, roles, symptoms, causes, actions}；节点不存在或未发布返回 None。"""
+    """返回 {node_id, roles, symptoms, causes, actions, related}；节点不存在或未发布返回 None。"""
     node = db.get(KnowledgeNode, node_id)
     if node is None or node.status != "PUBLISHED":
         return None
@@ -132,6 +133,7 @@ def resolve_links(db: Session, node_id: str) -> dict | None:
     in_symptom_cause: list[str] = []
     out_cause_action: list[str] = []
     in_cause_action: list[str] = []
+    related_ids: list[str] = []
 
     for link in touching:
         if link.relation == LINK_SYMPTOM_CAUSE:
@@ -144,6 +146,10 @@ def resolve_links(db: Session, node_id: str) -> dict | None:
                 out_cause_action.append(link.to_id)
             elif link.to_id == node_id and link.from_id not in in_cause_action:
                 in_cause_action.append(link.from_id)
+        elif link.relation == LINK_RELATED:
+            other = link.to_id if link.from_id == node_id else link.from_id
+            if other not in related_ids:
+                related_ids.append(other)
 
     symptoms = _Collector()
     causes = _Collector()
@@ -179,7 +185,14 @@ def resolve_links(db: Session, node_id: str) -> dict | None:
     for collector in (symptoms, causes, actions):
         collector.drop(node_id)
 
-    neighbor_ids = set(symptoms.ids()) | set(causes.ids()) | set(actions.ids())
+    # 原理类知识点只挂在「相关」里，不参与现象 / 原因 / 处置的分组
+    related = _Collector()
+    linked_ids = set(symptoms.ids()) | set(causes.ids()) | set(actions.ids())
+    for related_id in related_ids:
+        if related_id != node_id and related_id not in linked_ids:
+            related.add(related_id, 1)
+
+    neighbor_ids = linked_ids | set(related.ids())
     nodes = _published(db, neighbor_ids)
 
     return {
@@ -188,6 +201,90 @@ def resolve_links(db: Session, node_id: str) -> dict | None:
         "symptoms": _dump(symptoms, nodes),
         "causes": _dump(causes, nodes),
         "actions": _dump(actions, nodes),
+        "related": _dump(related, nodes),
+    }
+
+
+def chain_overview(db: Session) -> list[dict]:
+    """所有以「现象」为起点的排查链，供知识库总览视图使用。
+
+    结构：现象 → 原因列表 → 每个原因下的处置列表；未发布节点不出现。
+    """
+    nodes = {
+        node.id: node
+        for node in db.scalars(
+            select(KnowledgeNode).where(KnowledgeNode.status == "PUBLISHED")
+        )
+    }
+    links = list(db.scalars(select(KnowledgeLink).order_by(KnowledgeLink.id)))
+
+    symptom_causes: dict[str, list[str]] = {}
+    cause_actions: dict[str, list[str]] = {}
+    for link in links:
+        if link.from_id not in nodes or link.to_id not in nodes:
+            continue
+        if link.relation == LINK_SYMPTOM_CAUSE:
+            symptom_causes.setdefault(link.from_id, []).append(link.to_id)
+        elif link.relation == LINK_CAUSE_ACTION:
+            cause_actions.setdefault(link.from_id, []).append(link.to_id)
+
+    chains: list[dict] = []
+    for symptom_id, cause_ids in symptom_causes.items():
+        symptom = nodes[symptom_id]
+        causes = []
+        for cause_id in dict.fromkeys(cause_ids):
+            actions = [
+                {
+                    "id": action_id,
+                    "title": nodes[action_id].title,
+                    "category": nodes[action_id].category,
+                    "difficulty": nodes[action_id].difficulty,
+                }
+                for action_id in dict.fromkeys(cause_actions.get(cause_id, []))
+            ]
+            causes.append(
+                {
+                    "id": cause_id,
+                    "title": nodes[cause_id].title,
+                    "category": nodes[cause_id].category,
+                    "difficulty": nodes[cause_id].difficulty,
+                    "actions": actions,
+                }
+            )
+        chains.append(
+            {
+                "id": f"chain_{symptom_id}",
+                "symptom": {
+                    "id": symptom_id,
+                    "title": symptom.title,
+                    "category": symptom.category,
+                    "difficulty": symptom.difficulty,
+                },
+                "causes": causes,
+            }
+        )
+
+    chains.sort(key=lambda item: (item["symptom"]["category"], item["symptom"]["id"]))
+    return chains
+
+
+def troubleshooting_for(db: Session, node_id: str) -> dict | None:
+    """取某个知识点的排查线索，供导师引用 / 面试依据复用。
+
+    只返回现象 / 原因 / 处置，不带 related，避免把原理节点混进排查建议；
+    没有任何链路时返回 None，调用方据此隐藏整块。
+    """
+    links = resolve_links(db, node_id)
+    if links is None:
+        return None
+    if not (links["symptoms"] or links["causes"] or links["actions"]):
+        return None
+    return {
+        "node_id": node_id,
+        "roles": links["roles"],
+        "symptoms": links["symptoms"],
+        "causes": links["causes"],
+        "actions": links["actions"],
     }
 
 
@@ -196,5 +293,7 @@ __all__ = [
     "ROLE_CAUSE",
     "ROLE_ACTION",
     "ROLE_ORDER",
+    "chain_overview",
     "resolve_links",
+    "troubleshooting_for",
 ]

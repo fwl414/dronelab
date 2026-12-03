@@ -2,7 +2,16 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.schemas.knowledge import InterviewQuestionOut
+from app.schemas.knowledge import InterviewQuestionOut, TroubleshootingNodeOut
+
+
+class InterviewTroubleshootingOut(BaseModel):
+    """面试复盘用的排查线索；沿用面试接口的驼峰风格，不带 nodeId。"""
+
+    roles: list[str] = []
+    symptoms: list[TroubleshootingNodeOut] = []
+    causes: list[TroubleshootingNodeOut] = []
+    actions: list[TroubleshootingNodeOut] = []
 
 
 class InterviewSessionCreate(BaseModel):
@@ -91,6 +100,8 @@ class InterviewReportQuestionOut(BaseModel):
     lowEvidence: bool = False
     followUpAnswers: list[str] = []
     dimension: str
+    # 首条依据若在排查链上，附带现象 / 原因 / 处置，便于复盘时直接跳转
+    troubleshooting: InterviewTroubleshootingOut | None = None
 
 
 class InterviewWeakNodeOut(BaseModel):

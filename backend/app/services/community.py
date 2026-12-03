@@ -46,6 +46,7 @@ def entry_out(entry: CommunityEntry) -> EntryOut:
         author_name=entry.author.username,
         title=entry.title,
         category=entry.category,
+        node_key=entry.node_key,
         difficulty=entry.difficulty,
         question=entry.question,
         options=list(entry.options),

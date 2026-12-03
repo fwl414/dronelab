@@ -34,6 +34,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 beforeEach(async () => {
   vi.resetModules();
   localStorage.clear();
+  localStorage.setItem('dfsils.userId', 'u_1');
   localStorage.setItem(
     SESSION_KEY,
     JSON.stringify({
@@ -107,6 +108,45 @@ describe('parseRoomMessage', () => {
     expect(message.remainingMs).toBe(18_000);
     expect(message.question.prompt).toBe('电调信号线接到哪');
     expect(message.question.options).toEqual(['PWM 输出', '电源输入']);
+  });
+
+  it('解析重连题目中恢复的本人作答', () => {
+    const message = api.parseRoomMessage(
+      JSON.stringify({
+        type: 'question',
+        index: 0,
+        total: 5,
+        seconds: 20,
+        remaining_ms: 12_000,
+        question: {
+          ref: 'community:e_1',
+          prompt: '题',
+          options: ['A', 'B'],
+          category: 'HARDWARE',
+          difficulty: 1,
+          source: 'community',
+        },
+        your_answer: {
+          index: 0,
+          selected_index: 1,
+          answer_index: 0,
+          correct: false,
+          gain: 0,
+          score: 0,
+        },
+      }),
+    );
+
+    expect(message.type).toBe('question');
+    if (message.type !== 'question') throw new Error('unexpected type');
+    expect(message.yourAnswer).toEqual({
+      index: 0,
+      selectedIndex: 1,
+      answerIndex: 0,
+      correct: false,
+      gain: 0,
+      score: 0,
+    });
   });
 
   it('解析作答结果', () => {

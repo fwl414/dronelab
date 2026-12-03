@@ -4,6 +4,7 @@ type AuthApi = typeof import('./auth');
 
 const API = 'http://127.0.0.1:8000';
 const SESSION_KEY = 'dfsils.authSession';
+const USER_ID_KEY = 'dfsils.userId';
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   ({ ok: status >= 200 && status < 300, status, json: async () => body }) as unknown as Response;
@@ -27,6 +28,7 @@ const apiAuth = (overrides: Record<string, unknown> = {}) => ({
 });
 
 const seedSession = (overrides: Record<string, unknown> = {}) => {
+  localStorage.setItem(USER_ID_KEY, 'u_1');
   localStorage.setItem(
     SESSION_KEY,
     JSON.stringify({
@@ -113,9 +115,11 @@ describe('ensureAuth', () => {
 
   it('StrictMode 并发调用只认领一次', async () => {
     localStorage.setItem('dfsils.userId', 'u_1');
-    fetchMock
-      .mockResolvedValue(jsonResponse(apiUser()))
-      .mockResolvedValue(jsonResponse(apiAuth(), 201));
+    fetchMock.mockImplementation(async (input: string) =>
+      String(input).includes('/api/auth/claim')
+        ? jsonResponse(apiAuth(), 201)
+        : jsonResponse(apiUser()),
+    );
 
     const [first, second] = await Promise.all([api.ensureAuth(), api.ensureAuth()]);
 
@@ -126,6 +130,37 @@ describe('ensureAuth', () => {
   it('本地无学习者账号时给出明确提示', async () => {
     await expect(api.ensureAuth()).rejects.toThrow('学习者账号尚未就绪');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('缓存会话属于旧学习者时不能复用，按当前账号重新认领', async () => {
+    seedSession();
+    localStorage.setItem(USER_ID_KEY, 'u_2');
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse(apiUser({ id: 'u_2' })))
+      .mockResolvedValueOnce(jsonResponse(apiAuth({ user: apiUser({ id: 'u_2' }) }), 201));
+
+    expect(api.getStoredAuth()).toBeNull();
+    const session = await api.ensureAuth();
+
+    expect(session.user.id).toBe('u_2');
+    const [url, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(url).toBe(`${API}/api/auth/claim`);
+    expect(JSON.parse(init.body as string)).toEqual({ user_id: 'u_2', username: 'learner_abc' });
+  });
+
+  it('请求期间切换学习者时，旧响应不会写回会话缓存', async () => {
+    localStorage.setItem(USER_ID_KEY, 'u_1');
+    let resolveAuth!: (value: Response) => void;
+    fetchMock.mockImplementationOnce(() => new Promise<Response>((resolve) => {
+      resolveAuth = resolve;
+    }));
+
+    const pending = api.ensureAuth();
+    localStorage.setItem(USER_ID_KEY, 'u_2');
+    resolveAuth(jsonResponse(apiAuth(), 201));
+
+    await expect(pending).rejects.toThrow('学习者账号已变化');
+    expect(api.getStoredAuth()).toBeNull();
   });
 });
 

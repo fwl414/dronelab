@@ -13,6 +13,7 @@ export interface CommunityEntry {
   authorName: string;
   title: string;
   category: string;
+  nodeKey?: string | null;
   difficulty: number;
   question: string;
   options: string[];
@@ -69,6 +70,8 @@ export interface LeaderboardRow {
 export interface CreateEntryInput {
   title: string;
   category: string;
+  /** 可选：绑定的知识库节点 key */
+  nodeKey?: string | null;
   difficulty: number;
   question: string;
   options: string[];
@@ -82,6 +85,7 @@ interface ApiEntry {
   author_name: string;
   title: string;
   category: string;
+  node_key: string | null;
   difficulty: number;
   question: string;
   options: string[];
@@ -140,6 +144,7 @@ const parseEntry = (entry: ApiEntry): CommunityEntry => ({
   authorName: entry.author_name,
   title: entry.title,
   category: entry.category,
+  nodeKey: entry.node_key ?? null,
   difficulty: entry.difficulty,
   question: entry.question,
   options: entry.options,
@@ -242,6 +247,7 @@ export async function createEntry(input: CreateEntryInput): Promise<CommunityEnt
     {
       title: input.title.trim(),
       category: input.category,
+      ...(input.nodeKey ? { node_key: input.nodeKey } : {}),
       difficulty: input.difficulty,
       question: input.question.trim(),
       options: input.options.map((option) => option.trim()),

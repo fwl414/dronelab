@@ -176,12 +176,12 @@ def test_realtime_match_settles_and_awards_xp(client, seeded, db):
         assert "answer_index" not in host_question["question"]
         assert recv_until(guest_ws, "question")["index"] == 0
 
-        host_ws.send_json({"type": "answer", "selected_index": 1})
+        host_ws.send_json({"type": "answer", "question_index": 0, "selected_index": 1})
         host_result = recv_until(host_ws, "answer_result")
         assert host_result["correct"] is True
         assert host_result["gain"] >= 100
 
-        guest_ws.send_json({"type": "answer", "selected_index": 0})
+        guest_ws.send_json({"type": "answer", "question_index": 0, "selected_index": 0})
         guest_result = recv_until(guest_ws, "answer_result")
         assert guest_result["correct"] is False
         assert guest_result["gain"] == 0
@@ -223,7 +223,7 @@ def test_answer_validation(client, seeded, db):
         assert recv_until(ws, "state")["room"]["status"] == "WAITING"
         ws.send_json({"type": "ping"})
         assert recv_until(ws, "pong") == {"type": "pong"}
-        ws.send_json({"type": "answer", "selected_index": 0})
+        ws.send_json({"type": "answer", "question_index": 0, "selected_index": 0})
         assert recv_until(ws, "error")["detail"] == "对局尚未开始"
         ws.send_json({"type": "dance"})
         assert "未知消息类型" in recv_until(ws, "error")["detail"]
@@ -235,17 +235,89 @@ def test_answer_validation(client, seeded, db):
     guest_conn = room.RoomConnection(websocket=None, loop=None, user_id=guest_id)
     stranger_conn = room.RoomConnection(websocket=None, loop=None, user_id="u_missing")
 
-    assert room.manager._apply_answer(state, host_conn, {"selected_index": "x"})[0] == "作答选项不合法"
-    assert room.manager._apply_answer(state, host_conn, {"selected_index": 9})[0] == "作答选项超出范围"
-    assert room.manager._apply_answer(state, stranger_conn, {"selected_index": 0})[0] == "你不在该房间"
+    def apply(conn, selected_index):
+        return room.manager._apply_answer(
+            state, conn, {"question_index": 0, "selected_index": selected_index}
+        )
 
-    reason, result = room.manager._apply_answer(state, host_conn, {"selected_index": 1})
+    assert apply(host_conn, "x")[0] == "作答选项不合法"
+    assert apply(host_conn, 9)[0] == "作答选项超出范围"
+    assert apply(stranger_conn, 0)[0] == "你不在该房间"
+
+    # 题号必填且不允许 bool / 浮点数 / 字符串被当作整数。
+    for payload in [
+        {},
+        {"index": 0},
+        *({"question_index": value} for value in [None, False, True, 0.0, "0", [], {}]),
+    ]:
+        reason, result = room.manager._apply_answer(
+            state, host_conn, {**payload, "selected_index": 1}
+        )
+        assert reason == "题号不合法" and result == {}
+    for index in [-1, 1]:
+        reason, result = room.manager._apply_answer(
+            state, host_conn, {"question_index": index, "selected_index": 1}
+        )
+        assert reason == "题号与当前题目不一致" and result == {}
+    participant = state.participants[host_id]
+    assert (participant.score, participant.correct_count, participant.total_ms) == (0, 0, 0)
+    assert participant.answered_index == -1
+
+    reason, result = apply(host_conn, 1)
     assert reason is None and result["correct"] is True
-    assert room.manager._apply_answer(state, host_conn, {"selected_index": 0})[0] == "本题已作答"
+    before_duplicate = vars(participant).copy()
+    assert apply(host_conn, 0)[0] == "本题已作答"
+    assert vars(participant) == before_duplicate
 
     # 超时作答不计分
     state.question_started_at = monotonic() - (state.seconds_per_question + 1)
-    assert room.manager._apply_answer(state, guest_conn, {"selected_index": 1})[0] == "本题已超时"
+    assert apply(guest_conn, 1)[0] == "本题已超时"
+
+
+def test_question_payload_restores_own_answer_after_reconnect():
+    questions = [
+        room.QuestionView(str(index), "题目", ["A", "B"], "PROTOCOL", 1, "quiz", 0)
+        for index in range(2)
+    ]
+    state = room.RoomState(
+        id="rm_resume",
+        host_id="host",
+        status="PLAYING",
+        question_source="COMMUNITY",
+        questions=questions,
+        seconds_per_question=20,
+        created_at=utcnow(),
+        current_index=0,
+        question_started_at=monotonic(),
+        deadline=monotonic() + 20,
+    )
+    state.participants["host"] = room.ParticipantState("host", "host", utcnow(), connected=True)
+    state.participants["guest"] = room.ParticipantState("guest", "guest", utcnow(), connected=True)
+    reason, result = room.manager._apply_answer(
+        state,
+        room.RoomConnection(websocket=None, loop=None, user_id="host"),
+        {"question_index": 0, "selected_index": 0},
+    )
+    assert reason is None and result["correct"] is True
+
+    host_payload = room.manager.question_payload(state, "host")
+    guest_payload = room.manager.question_payload(state, "guest")
+    anonymous_payload = room.manager.question_payload(state)
+
+    assert host_payload["your_answer"] == {
+        "index": 0,
+        "selected_index": 0,
+        "answer_index": 0,
+        "correct": True,
+        "gain": result["gain"],
+        "score": result["gain"],
+    }
+    assert "your_answer" not in guest_payload
+    assert "your_answer" not in anonymous_payload
+
+    # 下一题不能沿用上一题的作答反馈
+    state.current_index = 1
+    assert "your_answer" not in room.manager.question_payload(state, "host")
 
 
 def test_reconnect_restores_play_state(client, seeded, db):
@@ -265,7 +337,7 @@ def test_reconnect_restores_play_state(client, seeded, db):
 
     with ws_connect(client, room_id, host) as ws:
         assert recv_until(ws, "question")["index"] == 0
-        ws.send_json({"type": "answer", "selected_index": 1})
+        ws.send_json({"type": "answer", "question_index": 0, "selected_index": 1})
         assert recv_until(ws, "answer_result")["correct"] is True
         # 唯一在线成员作答后立即推进到下一题
         assert recv_until(ws, "question")["index"] == 1
@@ -277,6 +349,93 @@ def test_reconnect_restores_play_state(client, seeded, db):
         assert restored["current_index"] == 1
         assert restored["participants"][0]["score"] > 0
         assert recv_until(ws, "question")["index"] == 1
+
+
+@pytest.mark.parametrize("user_id", ["host", "guest"])
+def test_detach_replaced_connection_keeps_current_participant_online(monkeypatch, user_id):
+    state = room.RoomState(
+        id="rm_reconnect",
+        host_id="host",
+        status="WAITING",
+        question_source="COMMUNITY",
+        questions=[],
+        seconds_per_question=20,
+        created_at=utcnow(),
+        participants={
+            user_id: room.ParticipantState(user_id, user_id, utcnow()),
+        },
+    )
+    old = room.RoomConnection(websocket=None, loop=None, user_id=user_id)
+    current = room.RoomConnection(websocket=None, loop=None, user_id=user_id)
+    room.manager.attach(state, old, None)
+    room.manager.attach(state, current, None)
+    assert old.connected is False
+    revision = state.revision
+    offline_since = state.host_offline_since
+    host_checks = []
+    monkeypatch.setattr(room.manager, "maybe_transfer_host", lambda *args: host_checks.append(args))
+
+    room.manager.detach(state, old, None)
+
+    assert state.connections[user_id] is current
+    assert current.connected is True
+    assert state.participants[user_id].connected is True
+    assert state.host_id == "host"
+    assert state.host_offline_since == offline_since
+    assert state.revision == revision
+    assert host_checks == []
+
+    # 真正的当前连接离开时仍要更新在线状态并检查房主掉线。
+    room.manager.detach(state, current, None)
+    assert user_id not in state.connections
+    assert current.connected is False
+    assert state.participants[user_id].connected is False
+    assert state.revision == revision + 1
+    assert len(host_checks) == 1
+    assert (state.host_offline_since is not None) == (user_id == "host")
+
+
+def test_answers_cannot_be_replayed_after_question_advances(client, seeded, db):
+    make_entry(db, entry_id="ce_first")
+    make_entry(db, entry_id="ce_second")
+    host_id, host = claim(client, "host1")
+    room_id = client.post(
+        "/api/rooms",
+        json={
+            "entry_ids": ["ce_first", "ce_second"],
+            "question_count": 2,
+            "seconds_per_question": 60,
+        },
+        headers=host,
+    ).json()["id"]
+    assert client.post(f"/api/rooms/{room_id}/start", headers=host).status_code == 200
+
+    with ws_connect(client, room_id, host) as ws:
+        first = recv_until(ws, "question")
+        answer = {"type": "answer", "question_index": first["index"], "selected_index": 1}
+        ws.send_json(answer)
+        assert recv_until(ws, "answer_result")["correct"] is True
+        second = recv_until(ws, "question")
+        assert second["index"] == 1
+        state = room.manager.get(room_id)
+        participant = state.participants[host_id]
+        before = vars(participant).copy()
+
+        for payload, detail in [
+            (answer, "题号与当前题目不一致"),
+            ({**answer, "question_index": 2}, "题号与当前题目不一致"),
+            ({"type": "answer", "selected_index": 1}, "题号不合法"),
+        ]:
+            ws.send_json(payload)
+            assert recv_until(ws, "error")["detail"] == detail
+            assert vars(participant) == before
+            assert state.current_index == 1
+            assert state.status == "PLAYING"
+
+        ws.send_json({**answer, "question_index": second["index"]})
+        result = recv_until(ws, "answer_result")
+        assert result["index"] == 1 and result["correct"] is True
+        assert recv_until(ws, "finished")["ranking"][0]["correct_count"] == 2
 
 
 def test_host_transfer_after_offline(client, seeded, db):

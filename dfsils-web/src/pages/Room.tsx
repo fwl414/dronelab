@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ensureAuth, type AuthUser } from '../api/auth';
 import { isApiError } from '../api/http';
+import { useAppStore } from '../store/useAppStore';
 import {
   ROOM_CLOSE_REASONS,
   ROOM_STATUS_LABELS,
@@ -48,6 +49,7 @@ interface QuestionMeta {
 
 export default function Room() {
   const { roomId } = useParams<{ roomId: string }>();
+  const userId = useAppStore((state) => state.userId);
   const [authUser, setAuthUser] = useState<AuthUser | null>(null);
   const [room, setRoom] = useState<RoomSnapshot | null>(null);
   const [question, setQuestion] = useState<RoomQuestion | null>(null);
@@ -94,9 +96,16 @@ export default function Room() {
           );
           setQuestion(message.question);
           setMeta({ index: message.index, total: message.total, seconds: message.seconds });
-          setSelected(null);
           setAnswering(false);
-          setResult(null);
+          if (message.yourAnswer) {
+            const restored = { type: 'answer_result' as const, ...message.yourAnswer };
+            setSelected(restored.selectedIndex);
+            setResult(restored);
+            setFeedback(restored);
+          } else {
+            setSelected(null);
+            setResult(null);
+          }
           setDeadline(Date.now() + message.remainingMs);
           break;
         case 'answer_result':
@@ -126,10 +135,10 @@ export default function Room() {
     [],
   );
 
-  // 建立连接：先拿公开快照判断状态，再带令牌接入 WS
   useEffect(() => {
-    if (!roomId) return;
+    if (!roomId || !userId) return;
     let alive = true;
+    let finished = false;
     let socket: WebSocket | null = null;
     setSocketState('connecting');
     setCloseInfo(null);
@@ -155,16 +164,25 @@ export default function Room() {
           if (alive) setSocketState('open');
         };
         socket.onmessage = (event) => {
-          if (!alive) return;
-          handleMessage(parseRoomMessage(String(event.data)));
+          if (!alive || finished) return;
+          const message = parseRoomMessage(String(event.data));
+          handleMessage(message);
+          if (message.type === 'finished') {
+            finished = true;
+            setCloseInfo(null);
+            setSocketState('closed');
+            socketRef.current = null;
+            socket?.close(1000, 'finished');
+          }
         };
         socket.onerror = () => {
-          if (alive) setCloseInfo((prev) => prev ?? '连接异常，正在尝试恢复');
+          if (alive && !finished) setCloseInfo((prev) => prev ?? '连接异常，请重新连接');
         };
         socket.onclose = (event) => {
           if (!alive) return;
           setSocketState('closed');
           socketRef.current = null;
+          if (finished) return;
           const reason = ROOM_CLOSE_REASONS[event.code];
           if (reason) setCloseInfo(reason);
           else if (!event.wasClean) setCloseInfo('网络连接已断开，请检查后端服务后重新连接');
@@ -181,7 +199,7 @@ export default function Room() {
       socket?.close(1000, 'leave');
       socketRef.current = null;
     };
-  }, [roomId, retryCount, handleMessage]);
+  }, [roomId, userId, retryCount, handleMessage]);
 
   // 心跳：服务端靠它判断掉线，同时保住连接
   useEffect(() => {
@@ -217,14 +235,14 @@ export default function Room() {
       setError('连接尚未就绪，请稍后重试');
       return;
     }
-    if (result || answering || selected !== null) return;
+    if (!meta || status !== 'PLAYING' || result || answering || selected !== null) return;
     if (remaining <= 0) {
       setError('本题已超时');
       return;
     }
     setAnswering(true);
     setError(null);
-    socket.send(JSON.stringify({ type: 'answer', selected_index: index }));
+    socket.send(JSON.stringify({ type: 'answer', question_index: meta.index, selected_index: index }));
   };
 
   const start = async () => {
@@ -233,7 +251,8 @@ export default function Room() {
     setError(null);
     try {
       const snapshot = await startRoom(roomId);
-      setRoom(snapshot);
+      // WS 可能已先完成结算，迟到的开局快照不能把终态回退到 PLAYING。
+      setRoom((prev) => (prev?.status === 'FINISHED' ? prev : snapshot));
     } catch (err: unknown) {
       setError(errorMessage(err));
     } finally {
@@ -299,7 +318,7 @@ export default function Room() {
         >
           <p className="flex items-center gap-2 text-xs text-slate-400">
             <Loader2 size={14} className="animate-spin" />
-            正在读取房间信息…
+            {userId ? '正在读取房间信息…' : '正在初始化学习者账号…'}
           </p>
           <div className="h-3 w-2/3 animate-pulse rounded bg-slate-800" />
           <div className="h-3 w-1/3 animate-pulse rounded bg-slate-800" />

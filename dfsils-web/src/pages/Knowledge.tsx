@@ -1,7 +1,15 @@
-import { BookOpen, ExternalLink, Loader2, PlayCircle, Search, X } from 'lucide-react';
+import { BookOpen, ExternalLink, Loader2, PlayCircle, Search, Wrench, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { searchKnowledge, type KnowledgeSearchResult } from '../api/knowledge';
+import {
+  fetchKnowledgeChains,
+  searchKnowledge,
+  type KnowledgeChain,
+  type KnowledgeSearchResult,
+} from '../api/knowledge';
+import { TroubleshootingChains } from '../components/knowledge/TroubleshootingChains';
+import { stripMarkdown } from '../components/ui/MarkdownLite';
 import { useAppStore } from '../store/useAppStore';
+import { DEMO_MODE } from '../api/demo';
 
 // 分类与难度筛选项：分类沿用后端三值，难度为 1/2/3
 const CATEGORIES = ['ALL', 'HARDWARE', 'PROTOCOL', 'CODE'] as const;
@@ -19,6 +27,12 @@ export default function Knowledge() {
   const [searchError, setSearchError] = useState<string | null>(null);
   const [category, setCategory] = useState<(typeof CATEGORIES)[number]>('ALL');
   const [difficulty, setDifficulty] = useState<(typeof DIFFICULTIES)[number]>('ALL');
+
+  // 视图切换：知识点列表 / 排查链总览
+  const [view, setView] = useState<'nodes' | 'chains'>('nodes');
+  const [chains, setChains] = useState<KnowledgeChain[] | null>(null);
+  const [chainsLoading, setChainsLoading] = useState(false);
+  const [chainsError, setChainsError] = useState<string | null>(null);
 
   const keyword = query.trim();
   const visibleNodes = nodes.filter(
@@ -66,22 +80,79 @@ export default function Knowledge() {
     setSearchError(null);
   };
 
+  // 排查链只在切到该视图时拉一次；失败不阻塞知识点浏览
+  useEffect(() => {
+    if (view !== 'chains' || chains) return;
+    let alive = true;
+    setChainsLoading(true);
+    setChainsError(null);
+    fetchKnowledgeChains()
+      .then((data) => {
+        if (alive) setChains(data);
+      })
+      .catch((reason: unknown) => {
+        console.warn('排查链加载失败', reason);
+        if (alive) setChainsError('排查链加载失败，请确认后端已启动。');
+      })
+      .finally(() => {
+        if (alive) setChainsLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [view, chains]);
+
   return (
     <div className="h-full overflow-y-auto px-8 py-8">
-      <div className="mb-6 flex items-center gap-3">
+      <div className="mb-6 flex flex-wrap items-center gap-3">
         <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-accent/10 text-accent">
           <BookOpen size={17} />
         </div>
-        <div>
+        <div className="min-w-0 flex-1">
           <h2 className="text-lg font-semibold text-slate-100">知识库</h2>
           <p className="text-xs text-slate-500">
             当前 {nodes.length} 个知识点 ·{' '}
             {nodes.filter((node) => node.videoUrl || node.videos?.length).length} 个含视频 ·{' '}
-            {source === 'api' ? '数据来自 GET /api/knowledge' : '本地 Mock（接口未连接）'}
+            {DEMO_MODE ? '本地演示内容' : source === 'api' ? '内容已同步' : '离线：仅显示本地部件简介'}
           </p>
+        </div>
+        <div className="flex items-center gap-1 rounded-lg border border-line bg-slate-900/40 p-1">
+          {(
+            [
+              { key: 'nodes', label: '知识点', icon: BookOpen },
+              { key: 'chains', label: '排查链', icon: Wrench },
+            ] as const
+          ).map(({ key, label, icon: Icon }) => (
+            <button
+              key={key}
+              type="button"
+              onClick={() => setView(key)}
+              aria-pressed={view === key}
+              className={[
+                'flex items-center gap-1 rounded px-2.5 py-1 text-[11px] transition-colors',
+                view === key
+                  ? 'bg-accent/10 text-accent'
+                  : 'text-slate-400 hover:text-slate-200',
+              ].join(' ')}
+            >
+              <Icon size={11} />
+              {label}
+            </button>
+          ))}
         </div>
       </div>
 
+      {view === 'chains' && (
+        <TroubleshootingChains
+          chains={chains}
+          loading={chainsLoading}
+          error={chainsError}
+          onOpen={(id) => setActivePartId(id)}
+        />
+      )}
+
+      {view === 'nodes' && (
+      <>
       <div className="mb-6 max-w-xl">
         <div className="relative">
           <Search
@@ -107,7 +178,9 @@ export default function Knowledge() {
         </div>
         <p className="mt-2 text-[11px] text-slate-500">
           {keyword
-            ? '混合检索（词法 + 向量），结果按关键词覆盖率与向量相似度综合排序。'
+            ? DEMO_MODE
+              ? '本地词法检索，结果按关键词覆盖率排序；未调用向量服务。'
+              : '混合检索（词法 + 向量），结果按关键词覆盖率与向量相似度综合排序。'
             : '输入关键词后检索已发布知识点；点击结果可在讲解区查看完整内容。'}
         </p>
       </div>
@@ -257,8 +330,8 @@ export default function Knowledge() {
               <h3 className="mt-2 text-sm font-medium text-slate-100 group-hover:text-accent">
                 {node.title}
               </h3>
-              <p className="mt-2 line-clamp-3 whitespace-pre-line text-xs leading-6 text-slate-400">
-                {node.content}
+              <p className="mt-2 line-clamp-3 text-xs leading-6 text-slate-400">
+                {stripMarkdown(node.content)}
               </p>
 
               <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500">
@@ -274,6 +347,8 @@ export default function Knowledge() {
             </button>
           ))}
         </div>
+      )}
+      </>
       )}
     </div>
   );

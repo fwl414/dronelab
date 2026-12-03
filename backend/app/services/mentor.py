@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.llm import LLMClient, LLMError, LLMUnavailable
 from app.models import KnowledgeNode
+from app.services.knowledge_links import troubleshooting_for
 from app.services.knowledge_search import RAG_SCORE_THRESHOLD, search_knowledge
 
 MENTOR_ACTION_TYPE = "MENTOR_ASK"
@@ -136,6 +137,8 @@ def stream_answer(
     low_evidence = not relevant
     llm_client = client if client is not None else LLMClient()
     llm_enabled = bool(getattr(llm_client, "enabled", False))
+    # 首条引用若挂在排查链上，一并给出「现象 → 原因 → 处置」，前端可直接跳转
+    troubleshooting = troubleshooting_for(db, relevant[0]["node_id"]) if relevant else None
 
     channel = "llm" if (relevant and llm_enabled and hasattr(llm_client, "chat_stream")) else "retrieval"
     yield (
@@ -147,6 +150,7 @@ def stream_answer(
             "low_evidence": low_evidence,
             "suggestions": suggestions(db),
             "llm_enabled": llm_enabled,
+            "troubleshooting": troubleshooting,
         },
     )
 
@@ -193,6 +197,7 @@ def stream_answer(
             "suggestions": suggestions(db),
             "llm_enabled": llm_enabled,
             "degraded": degraded,
+            "troubleshooting": troubleshooting,
         },
     )
 
@@ -221,6 +226,7 @@ def answer_question(
     llm_client = client if client is not None else LLMClient()
     mode = "retrieval"
     answer = _retrieval_answer(relevant)
+    troubleshooting = troubleshooting_for(db, relevant[0]["node_id"]) if relevant else None
 
     if relevant and getattr(llm_client, "enabled", False):
         try:
@@ -240,4 +246,5 @@ def answer_question(
         "low_evidence": low_evidence,
         "suggestions": suggestions(db),
         "llm_enabled": bool(getattr(llm_client, "enabled", False)),
+        "troubleshooting": troubleshooting,
     }

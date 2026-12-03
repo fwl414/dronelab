@@ -1,7 +1,16 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { MemoryRouter } from 'react-router-dom';
 import { WORKSHOP_STORAGE_KEY, type WorkshopDraft } from '../lib/workshop';
+import { useAppStore } from '../store/useAppStore';
 import Workshop from './Workshop';
+
+const renderWorkshop = () =>
+  render(
+    <MemoryRouter>
+      <Workshop />
+    </MemoryRouter>,
+  );
 
 const completeDraft = (
   overrides: Partial<WorkshopDraft> = {},
@@ -26,7 +35,7 @@ beforeEach(() => {
 
 describe('创作工坊', () => {
   it('空状态展示一期边界与新建入口', () => {
-    render(<Workshop />);
+    renderWorkshop();
 
     expect(screen.getByRole('heading', { name: '创作工坊' })).toBeInTheDocument();
     expect(screen.getByText(/一期边界：草稿只保存在当前浏览器/)).toBeInTheDocument();
@@ -37,7 +46,7 @@ describe('创作工坊', () => {
   });
 
   it('新建草稿后进入编辑器，并即时写入本地存储', () => {
-    render(<Workshop />);
+    renderWorkshop();
 
     fireEvent.click(screen.getByRole('button', { name: '新建草稿' }));
 
@@ -50,7 +59,7 @@ describe('创作工坊', () => {
   });
 
   it('编辑完整草稿并保存，正确答案与解析写入本机', () => {
-    render(<Workshop />);
+    renderWorkshop();
     fireEvent.click(screen.getByRole('button', { name: '新建草稿' }));
 
     fireEvent.change(screen.getByLabelText('关卡标题'), {
@@ -100,7 +109,7 @@ describe('创作工坊', () => {
   });
 
   it('信息不完整时给出待补充项，并禁用预览', () => {
-    render(<Workshop />);
+    renderWorkshop();
     fireEvent.click(screen.getByRole('button', { name: '新建草稿' }));
 
     fireEvent.change(screen.getByLabelText('关卡标题'), {
@@ -117,7 +126,7 @@ describe('创作工坊', () => {
   it('从本地存储恢复草稿并预览答题结果', () => {
     localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify([completeDraft()]));
 
-    render(<Workshop />);
+    renderWorkshop();
 
     expect(screen.getByLabelText('关卡标题')).toHaveValue('电机转向判断');
     expect(screen.getByText('草稿 1/20')).toBeInTheDocument();
@@ -139,7 +148,7 @@ describe('创作工坊', () => {
   it('删除草稿同时清理本地存储', () => {
     localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify([completeDraft()]));
 
-    render(<Workshop />);
+    renderWorkshop();
     fireEvent.click(screen.getByRole('button', { name: '删除草稿' }));
 
     expect(screen.getByText('还没有草稿')).toBeInTheDocument();
@@ -151,7 +160,7 @@ describe('创作工坊', () => {
   it('支持生成 JSON、按 id 合并导入，并提示错误格式', () => {
     localStorage.setItem(WORKSHOP_STORAGE_KEY, JSON.stringify([completeDraft()]));
 
-    render(<Workshop />);
+    renderWorkshop();
     fireEvent.click(screen.getByRole('button', { name: '数据交换' }));
 
     const textarea = screen.getByLabelText('草稿 JSON') as HTMLTextAreaElement;
@@ -184,5 +193,31 @@ describe('创作工坊', () => {
     fireEvent.change(textarea, { target: { value: '{bad json' } });
     fireEvent.click(screen.getByRole('button', { name: '导入草稿' }));
     expect(screen.getByText(/JSON 解析失败/)).toBeInTheDocument();
+  });
+
+  it('草稿绑定知识点后可在预览中直接跳转', () => {
+    localStorage.setItem(
+      WORKSHOP_STORAGE_KEY,
+      JSON.stringify([completeDraft({ nodeKey: 'hardware/motor' })]),
+    );
+    useAppStore.setState({
+      activePartId: null,
+      knowledgeNodes: [
+        {
+          id: 'motor_01',
+          title: '无刷电机',
+          category: 'HARDWARE',
+          difficulty: 2,
+          content: '',
+          nodeKey: 'hardware/motor',
+        },
+      ],
+    });
+
+    renderWorkshop();
+    fireEvent.click(screen.getByRole('button', { name: '预览答题' }));
+    fireEvent.click(screen.getByRole('button', { name: '关联知识点：无刷电机' }));
+
+    expect(useAppStore.getState().activePartId).toBe('motor_01');
   });
 });

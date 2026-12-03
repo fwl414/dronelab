@@ -1,5 +1,7 @@
 from pydantic import BaseModel, Field
 
+from app.schemas.knowledge import TroubleshootingOut
+
 
 class MentorCitationOut(BaseModel):
     node_id: str
@@ -37,3 +39,5 @@ class MentorAskOut(BaseModel):
     low_evidence: bool
     suggestions: list[str]
     llm_enabled: bool
+    # 首条引用若在排查链上，附带现象 / 原因 / 处置，前端可直接跳转
+    troubleshooting: TroubleshootingOut | None = None

@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { runtimeFallback } from './demo';
 import { askMentorStream } from './mentor';
 
 const API = 'http://127.0.0.1:8000';
@@ -54,6 +55,7 @@ let fetchMock: ReturnType<typeof vi.fn>;
 
 beforeEach(() => {
   fetchMock = vi.fn();
+  runtimeFallback.degraded = false;
   vi.stubGlobal('fetch', fetchMock);
 });
 
@@ -148,5 +150,17 @@ describe('askMentorStream', () => {
     await expect(askMentorStream('串', 'u_1')).rejects.toThrow(
       'POST /api/ai/mentor/ask/stream failed: 422',
     );
+  });
+
+  it('运行时降级后改用本地检索，不再发起流式请求', async () => {
+    runtimeFallback.degraded = true;
+    const onDone = vi.fn();
+
+    const result = await askMentorStream('UART 接线为什么要交叉', 'u_1', { onDone });
+
+    expect(result?.mode).toBe('retrieval');
+    expect(result?.answer).toContain('本地知识库');
+    expect(onDone).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

@@ -154,15 +154,25 @@ class PidResult:
 
 
 def _simulate_curve(
-    scenario: PidScenario, kp: float, ki: float, kd: float
+    scenario: PidScenario,
+    kp: float,
+    ki: float,
+    kd: float,
+    disturbance: tuple[float, float] | None = None,
 ) -> list[tuple[float, float, float]]:
-    """固定步长积分，返回 (t, 输出, 控制量) 的完整采样。"""
+    """固定步长积分，返回 (t, 输出, 控制量) 的完整采样。
+
+    disturbance 为 (时刻, 速度冲量)：到点直接叠加到速度上，模拟侧风 / 磕碰。
+    """
     dt = DT
     steps = int(round(scenario.duration / dt))
     target = scenario.target
     y = 0.0
     velocity = 0.0
     integral = 0.0
+    disturbance_time = disturbance[0] if disturbance else None
+    disturbance_magnitude = disturbance[1] if disturbance else 0.0
+    disturbance_applied = False
     # 积分限幅：避免 I 项在饱和期间无限累积
     integral_limit = (
         2.0 * scenario.actuator_limit / ki if ki > 1e-9 else 0.0
@@ -170,6 +180,14 @@ def _simulate_curve(
     trajectory: list[tuple[float, float, float]] = []
 
     for index in range(steps + 1):
+        if (
+            disturbance_time is not None
+            and not disturbance_applied
+            and index * dt >= disturbance_time
+        ):
+            velocity += disturbance_magnitude
+            disturbance_applied = True
+
         error = target - y
         if ki > 1e-9:
             integral = clamp(integral + error * dt, -integral_limit, integral_limit)
@@ -351,10 +369,14 @@ def _feedback(score: int, passed: bool) -> str:
 
 
 def simulate(
-    scenario: PidScenario, kp: float, ki: float, kd: float
+    scenario: PidScenario,
+    kp: float,
+    ki: float,
+    kd: float,
+    disturbance: tuple[float, float] | None = None,
 ) -> PidResult:
     """运行一次阶跃仿真并给出指标、得分与调参建议。"""
-    trajectory = _simulate_curve(scenario, kp, ki, kd)
+    trajectory = _simulate_curve(scenario, kp, ki, kd, disturbance)
     metrics = _extract_metrics(scenario, trajectory)
 
     if not metrics.stable:

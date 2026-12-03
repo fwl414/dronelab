@@ -1,13 +1,17 @@
 import { useFrame } from '@react-three/fiber';
-import { Html, RoundedBox } from '@react-three/drei';
-import { useRef, type MutableRefObject, type ReactNode } from 'react';
+import { Billboard, Html, RoundedBox } from '@react-three/drei';
+import { useEffect, useRef, type MutableRefObject, type ReactNode } from 'react';
 import {
   ExtrudeGeometry,
   Group,
   MathUtils,
   MeshStandardMaterial,
   Shape,
+  type Material,
+  type Mesh,
+  type Object3D,
 } from 'three';
+import { EXPLODE_LEVEL_MAX, PART_EXPLODE_LAYER } from '../../data/labLayers';
 
 /** 四个螺旋桨各自独立，才能做到「点哪支桨看哪支桨的知识点」 */
 export type PropId = 'prop_fl' | 'prop_fr' | 'prop_bl' | 'prop_br';
@@ -27,13 +31,31 @@ export type PartId =
   | 'rx_01'
   | 'vtx_01';
 
+/** 机架拆成子项后，同一张详情卡里可以按子项对位 */
+export type FrameSubPart = 'fasteners' | 'topPlate' | 'arms' | 'bottomPlate';
+
+/** 3D 点选附带的定位信息：清单点选不带，镜头用默认锚点 */
+export interface PartSelectInfo {
+  /** 点击位置（世界坐标）：单台电机、机架子件按点到的位置推近 */
+  focus?: [number, number, number];
+  /** 机架子项，详情卡据此高亮 */
+  framePart?: FrameSubPart;
+}
+
 interface DroneModelProps {
   activePartId: string | null;
   hovered: string | null;
   onHover: (id: string | null) => void;
-  onSelect: (id: PartId) => void;
-  /** 爆炸视图：桨、电机、GPS 沿各自方向分离，机身留在中心 */
-  exploded?: boolean;
+  onSelect: (id: PartId, info?: PartSelectInfo) => void;
+  /** 当前特写点（世界坐标）：3D 点选的具体位置优先于部件默认锚点 */
+  activeFocus?: [number, number, number] | null;
+  /**
+   * 选中突出：选中部件保持实色并显示标记，其它部件淡化。
+   * 只在实验室开启；装配台与缩略图仍按原样渲染。
+   */
+  highlightSelection?: boolean;
+  /** 拆解层位：0 为完整装配，12 为全部展开；逐层独立补间，同一层位往返取同一组变换 */
+  explodeLevel?: number;
   /** 桨叶折叠：四支折叠桨沿机臂方向收拢 */
   folded?: boolean;
   /** 装配视图：只渲染清单内的部件；缺省渲染整机（实验室用） */
@@ -44,6 +66,8 @@ interface DroneModelProps {
   labels?: Partial<Record<PartId, string>>;
   /** 是否显示爆炸视图标签（合拢时隐藏，避免遮挡整机） */
   showLabels?: boolean;
+  /** 叠加在机体坐标系内的自定义内容，例如数据流走线；与模型共用同一套变换 */
+  overlay?: ReactNode;
 }
 
 /** 爆炸视图动画时长（秒）：固定时长 + 缓入缓出，起止都更柔和 */
@@ -64,39 +88,45 @@ const easeOutBack = (t: number): number => {
 };
 
 /**
- * 爆炸视图进度：0 合拢、1 全展开。
- * 用固定时长的缓入缓出补间，而不是指数阻尼，避免开合时「先快后拖」；
- * 中途反向时以当前位置为新起点重新计时，不会跳变。
+ * 每一层的分离进度：0 合拢、1 完全展开。
+ * 层位一次跨多层时各层同时补间，但互不干扰；中途反向以当前位置为新起点，不会跳变。
+ * 首帧按传入层位就位：从其它页面带着拆解状态回到 /lab 时不重播一遍展开动画。
  */
-function useExplodeProgress(exploded: boolean): MutableRefObject<number> {
-  const value = useRef(0);
-  const tween = useRef({ from: 0, to: 0, elapsed: EXPLODE_DURATION });
-  const lastTarget = useRef(exploded ? 1 : 0);
+function useExplodeLevels(level: number): MutableRefObject<number[]> {
+  const values = useRef<number[]>(
+    Array.from({ length: EXPLODE_LEVEL_MAX }, (_, index) => (level > index ? 1 : 0)),
+  );
+  const tweens = useRef(
+    values.current.map((value) => ({ from: value, to: value, elapsed: EXPLODE_DURATION })),
+  );
 
   useFrame((_, delta) => {
-    const state = tween.current;
-    const target = exploded ? 1 : 0;
-    if (target !== lastTarget.current) {
-      lastTarget.current = target;
-      state.from = value.current;
-      state.to = target;
-      state.elapsed = 0;
-    }
-    if (state.elapsed < EXPLODE_DURATION) {
-      state.elapsed = Math.min(EXPLODE_DURATION, state.elapsed + delta);
-      value.current = state.from + (state.to - state.from) * easeInOutCubic(state.elapsed / EXPLODE_DURATION);
-    } else if (value.current !== state.to) {
-      value.current = state.to;
+    for (let index = 0; index < EXPLODE_LEVEL_MAX; index += 1) {
+      const state = tweens.current[index];
+      const target = level > index ? 1 : 0;
+      if (target !== state.to) {
+        state.from = values.current[index];
+        state.to = target;
+        state.elapsed = 0;
+      }
+      if (state.elapsed < EXPLODE_DURATION) {
+        state.elapsed = Math.min(EXPLODE_DURATION, state.elapsed + delta);
+        values.current[index] =
+          state.from + (state.to - state.from) * easeInOutCubic(state.elapsed / EXPLODE_DURATION);
+      } else if (values.current[index] !== state.to) {
+        values.current[index] = state.to;
+      }
     }
   });
 
-  return value;
+  return values;
 }
 
 /** 桨叶折叠进度：0 展开、1 完全收拢，同样用固定时长补间 */
 function useFoldProgress(folded: boolean): MutableRefObject<number> {
-  const value = useRef(0);
-  const tween = useRef({ from: 0, to: 0, elapsed: FOLD_DURATION });
+  // 同理：带折叠状态进入时首帧就收拢到位
+  const value = useRef(folded ? 1 : 0);
+  const tween = useRef({ from: value.current, to: value.current, elapsed: FOLD_DURATION });
   const lastTarget = useRef(folded ? 1 : 0);
 
   useFrame((_, delta) => {
@@ -119,67 +149,83 @@ function useFoldProgress(folded: boolean): MutableRefObject<number> {
   return value;
 }
 
-/** 把一个部件包进可偏移的组，偏移量按爆炸进度线性放大 */
+/** 把一个部件包进可偏移的组，偏移量按它所属层的分离进度线性放大 */
 function ExplodeGroup({
+  layer,
   offset,
   progress,
   children,
 }: {
+  /** 所属装配层：1–12 */
+  layer: number;
   offset: [number, number, number];
-  progress: MutableRefObject<number>;
+  progress: MutableRefObject<number[]>;
   children: ReactNode;
 }) {
   const ref = useRef<Group>(null);
   useFrame(() => {
     const group = ref.current;
     if (!group) return;
-    const p = progress.current;
+    const p = progress.current[layer - 1] ?? 0;
     group.position.set(offset[0] * p, offset[1] * p, offset[2] * p);
   });
   return <group ref={ref}>{children}</group>;
 }
 
 /**
- * 爆炸视图下每个部件的分离方向，值和各 ExplodeGroup 的 offset 保持一致。
- * 标签与部件共用同一份偏移，才能在展开/收拢动画中始终贴着部件走。
- * 桨与电机的偏移按机臂位置 1.32 × 0.45 计算（M4 对称布局，四个方向只需正负号）。
+ * 拆解按 12 层装配顺序从上往下打开：GPS → 辅助航电 → 飞控 → 上板紧固 → 上中心板 →
+ * 四桨 → 电机 → 机臂 → 动力分路 → 下中心板 → 电池仓 → 起落架。
+ * 机架的子装配在第 4、5、8、10 层分别拆开；桨与电机再沿机臂方向外张，
+ * 展开后是一个规整的装配阵列，而不是各自乱飞的散点。
+ * 标签与部件共用同一份偏移与层进度，才能在逐层展开中始终贴着部件走。
  */
-const EXPLODE_OFFSETS: Partial<Record<PartId, [number, number, number]>> = {
-  landing_01: [0, -0.55, 0],
-  esc_01: [0.62, -0.1, 0.3],
-  pm_01: [0.55, 0.3, 0.15],
-  rx_01: [0, 0.35, -0.5],
-  vtx_01: [0.72, -0.15, -0.25],
-  computer_01: [0, 0.55, 0.02],
-  bay_01: [0, -0.32, 0],
-  battery_01: [0, -0.32, 0.6],
-  radio_01: [-0.5, 0.12, -0.3],
-  gps_01: [0, 0.85, 0],
-  motor_01: [0.59, 0.55, 0.59],
-  prop_fr: [0.59, 0.55, 0.59],
-  prop_fl: [-0.59, 0.55, 0.59],
-  prop_br: [0.59, 0.55, -0.59],
-  prop_bl: [-0.59, 0.55, -0.59],
+export const EXPLODE_OFFSETS: Partial<Record<PartId, [number, number, number]>> = {
+  // 第 1 层：GPS 与桅杆抬到最高
+  gps_01: [0, 0.95, 0],
+  // 第 2 层：机载计算机
+  computer_01: [0, 0.72, 0.02],
+  // 第 3 层：飞控与尾部接收机
+  fc_01: [0, 0.52, 0.2],
+  rx_01: [0, 0.52, -0.58],
+  // 第 6 层：四支桨抬到桨盘上方
+  prop_fr: [0.24, 0.86, 0.24],
+  prop_fl: [-0.24, 0.86, 0.24],
+  prop_br: [0.24, 0.86, -0.24],
+  prop_bl: [-0.24, 0.86, -0.24],
+  // 第 7 层：电机比桨低一档，停在电机座上方
+  motor_01: [0.24, 0.48, 0.24],
+  // 第 9 层：机腹动力分路与链路模块
+  pm_01: [-0.6, 0.24, 0.16],
+  esc_01: [0.6, -0.3, 0.34],
+  vtx_01: [0.72, -0.26, -0.32],
+  radio_01: [-0.66, -0.26, -0.28],
+  // 第 11 层：电池仓下沉，电池沿仓口向前抽出
+  bay_01: [0, -0.36, 0],
+  battery_01: [0, -0.58, 0.45],
+  // 第 12 层：起落架沉到最低
+  landing_01: [0, -0.82, 0],
 };
 
-/** 爆炸视图的部件名标签：跟着所属部件一起沿分离方向移动 */
+/** 爆炸视图的部件名标签：跟着所属部件一起沿该层分离方向移动 */
 function ExplodeLabel({
   text,
   position,
   offset,
+  layer,
   progress,
 }: {
   text: string;
   position: [number, number, number];
   offset: [number, number, number];
-  progress: MutableRefObject<number>;
+  layer: number;
+  progress: MutableRefObject<number[]>;
 }) {
   const ref = useRef<Group>(null);
 
   useFrame(() => {
     const group = ref.current;
     if (!group) return;
-    const p = progress.current;
+    const p = progress.current[layer - 1] ?? 0;
     group.position.set(
       position[0] + offset[0] * p,
       position[1] + offset[1] * p,
@@ -190,7 +236,7 @@ function ExplodeLabel({
   return (
     <group ref={ref}>
       <Html center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
-        <div className="whitespace-nowrap rounded border border-white/10 bg-slate-950/80 px-1.5 py-0.5 text-[11px] leading-none text-slate-200">
+        <div className="lab-label hidden whitespace-nowrap rounded-md border border-blue-400/50 bg-white/95 px-2 py-1 text-[11px] font-medium leading-none text-slate-700 shadow-[0_8px_20px_-14px_rgba(15,23,42,0.55)] sm:block">
           {text}
         </div>
       </Html>
@@ -203,18 +249,26 @@ function SelectableGroup({
   id,
   onSelect,
   onHover,
+  framePart,
   children,
 }: {
   id: PartId;
-  onSelect: (id: PartId) => void;
+  onSelect: (id: PartId, info?: PartSelectInfo) => void;
   onHover: (id: string | null) => void;
+  /** 机架子项：点哪块都算选中机架，但详情卡与镜头按这块对位 */
+  framePart?: FrameSubPart;
   children: ReactNode;
 }) {
   return (
     <group
+      // 供选中淡化遍历归属：同一个部件可以有多个子组（机架）
+      userData={{ partId: id }}
       onClick={(event) => {
         event.stopPropagation();
-        onSelect(id);
+        onSelect(id, {
+          focus: event.point.toArray() as [number, number, number],
+          framePart,
+        });
       }}
       onPointerOver={(event) => {
         event.stopPropagation();
@@ -505,14 +559,19 @@ function Motor({
   onHover,
 }: {
   active: boolean;
-  onSelect: (id: PartId) => void;
+  onSelect: (id: PartId, info?: PartSelectInfo) => void;
   onHover: (id: string | null) => void;
 }) {
   return (
     <group
+      // 淡化遍历按电机归属：四台电机共用 motor_01
+      userData={{ partId: 'motor_01' }}
       onClick={(event) => {
         event.stopPropagation();
-        onSelect('motor_01');
+        // 点哪台电机就对准哪台：用点击点而非电机组的固定锚点
+        onSelect('motor_01', {
+          focus: event.point.toArray() as [number, number, number],
+        });
       }}
       onPointerOver={(event) => {
         event.stopPropagation();
@@ -631,11 +690,12 @@ function Prop({
   fold: MutableRefObject<number>;
   /** 桨毂朝向：让收拢后的桨叶沿机臂贴住 */
   foldYaw: number;
-  onSelect: (id: PartId) => void;
+  onSelect: (id: PartId, info?: PartSelectInfo) => void;
   onHover: (id: string | null) => void;
 }) {
   return (
     <group
+      userData={{ partId: propId }}
       onClick={(event) => {
         event.stopPropagation();
         onSelect(propId);
@@ -668,12 +728,13 @@ function Prop({
   );
 }
 
-/** 单个电机 + 桨叶的组合：桨在电机上方，两者各自独立点选 */
+/** 单个电机 + 桨叶的组合：桨在电机上方，两者各自独立点选，爆炸时各自升到自己的层 */
 function Rotor({
   spec,
   activePartId,
   hovered,
   fold,
+  progress,
   onSelect,
   onHover,
   showMotor = true,
@@ -683,6 +744,8 @@ function Rotor({
   activePartId: string | null;
   hovered: string | null;
   fold: MutableRefObject<number>;
+  /** 各层分离进度：电机与桨分别属于第 7、6 层 */
+  progress: MutableRefObject<number[]>;
   onSelect: (id: PartId) => void;
   onHover: (id: string | null) => void;
   /** 装配视图：电机与桨各自独立安装 */
@@ -692,63 +755,69 @@ function Rotor({
   const { propId, position, clockwise } = spec;
   // 收拢后桨叶沿机臂方向，机臂所在的方位角由电机坐标决定
   const foldYaw = Math.atan2(position[0], position[2]);
+  // 桨与电机沿机臂向外张同一段距离，四个方向只需正负号
+  const outward: [number, number] = [position[0] * 0.18, position[2] * 0.18];
   return (
     <group position={position}>
       {showMotor && (
-        <Motor
-          active={activePartId === 'motor_01' || hovered === 'motor_01'}
-          onSelect={onSelect}
-          onHover={onHover}
-        />
-      )}
-      {showProp && (
-        <group position={[0, 0.2, 0]}>
-          <Prop
-            propId={propId}
-            clockwise={clockwise}
-            active={activePartId === propId || hovered === propId}
-            fold={fold}
-            foldYaw={foldYaw}
+        <ExplodeGroup layer={7} progress={progress} offset={[outward[0], 0.48, outward[1]]}>
+          <Motor
+            active={activePartId === 'motor_01' || hovered === 'motor_01'}
             onSelect={onSelect}
             onHover={onHover}
           />
-        </group>
+        </ExplodeGroup>
+      )}
+      {showProp && (
+        <ExplodeGroup layer={6} progress={progress} offset={[outward[0], 0.86, outward[1]]}>
+          <group position={[0, 0.2, 0]}>
+            <Prop
+              propId={propId}
+              clockwise={clockwise}
+              active={activePartId === propId || hovered === propId}
+              fold={fold}
+              foldYaw={foldYaw}
+              onSelect={onSelect}
+              onHover={onHover}
+            />
+          </group>
+        </ExplodeGroup>
       )}
     </group>
   );
 }
 
-/** 机臂线束：红黑电源线沿机臂走线，用扎带固定，实机上前很显眼 */
-function Wiring() {
+/** 单条机臂线束：红黑电源线沿机臂走线，用扎带固定，实机上前很显眼 */
+function ArmWiring({ rotor }: { rotor: RotorSpec }) {
+  const [x, , z] = rotor.position;
+  const reach = Math.hypot(x, z);
+  const length = reach - 0.34;
+  const distance = (reach + 0.34) / 2;
+  return (
+    <group
+      position={[(x / reach) * distance, 0.252, (z / reach) * distance]}
+      rotation={[0, Math.atan2(-z, x), 0]}
+    >
+      <mesh material={MATERIALS.wireBlack}>
+        <boxGeometry args={[length, 0.013, 0.013]} />
+      </mesh>
+      <mesh position={[0, 0.015, 0]} material={MATERIALS.wireRed}>
+        <boxGeometry args={[length, 0.011, 0.011]} />
+      </mesh>
+      {/* 扎带 */}
+      {[0.16, -0.14].map((offset, tieIndex) => (
+        <mesh key={`tie-${tieIndex}`} position={[offset, 0.008, 0]} material={MATERIALS.dark}>
+          <boxGeometry args={[0.014, 0.032, 0.082]} />
+        </mesh>
+      ))}
+    </group>
+  );
+}
+
+/** 机身线束：顶部红色模块周围的白色电缆与左侧一小把彩色信号线 */
+function FrameHarness() {
   return (
     <group>
-      {ROTORS.map((rotor) => {
-        const [x, , z] = rotor.position;
-        const reach = Math.hypot(x, z);
-        const length = reach - 0.34;
-        const distance = (reach + 0.34) / 2;
-        return (
-          <group
-            key={`wire-${rotor.propId}`}
-            position={[(x / reach) * distance, 0.252, (z / reach) * distance]}
-            rotation={[0, Math.atan2(-z, x), 0]}
-          >
-            <mesh material={MATERIALS.wireBlack}>
-              <boxGeometry args={[length, 0.013, 0.013]} />
-            </mesh>
-            <mesh position={[0, 0.015, 0]} material={MATERIALS.wireRed}>
-              <boxGeometry args={[length, 0.011, 0.011]} />
-            </mesh>
-            {/* 扎带 */}
-            {[0.16, -0.14].map((offset, tieIndex) => (
-              <mesh key={`tie-${tieIndex}`} position={[offset, 0.008, 0]} material={MATERIALS.dark}>
-                <boxGeometry args={[0.014, 0.032, 0.082]} />
-              </mesh>
-            ))}
-          </group>
-        );
-      })}
-
       {/* 机身白色粗线束：绕顶部红色模块的半圈电缆，实机顶部最显眼的一团线 */}
       <mesh position={[0, 0.68, 0.1]} rotation={[Math.PI / 2, 0, 0.35]} material={MATERIALS.paper}>
         <torusGeometry args={[0.26, 0.015, 6, 30, Math.PI * 1.25]} />
@@ -789,18 +858,10 @@ function Wiring() {
   );
 }
 
-/** 机架：上下碳板、四根折叠机臂、铝柱、机臂末端航灯与螺栓 */
-function Frame() {
-  const pillars: [number, number][] = [
-    [0.3, 0.24],
-    [-0.3, 0.24],
-    [0.3, -0.24],
-    [-0.3, -0.24],
-  ];
-
+/** 上中心板：飞控与电池安装面，中间做一块深色减重凹陷（第 5 层） */
+function FrameTopPlate() {
   return (
     <group>
-      {/* 上层板：飞控与电池安装面 */}
       <RoundedBox
         args={[0.78, 0.026, 0.62]}
         radius={0.09}
@@ -810,17 +871,6 @@ function Frame() {
         castShadow
         receiveShadow
       />
-      {/* 下层板：机臂与起落架安装面 */}
-      <RoundedBox
-        args={[0.72, 0.02, 0.56]}
-        radius={0.075}
-        smoothness={3}
-        position={[0, 0.21, 0.02]}
-        material={MATERIALS.plate}
-        castShadow
-        receiveShadow
-      />
-
       {/* 中间镂空：用一块更深的薄板做视觉凹陷，替代布尔切孔 */}
       <RoundedBox
         args={[0.44, 0.004, 0.3]}
@@ -829,8 +879,21 @@ function Frame() {
         position={[0, 0.424, 0.02]}
         material={MATERIALS.dark}
       />
+    </group>
+  );
+}
 
-      {/* 铝柱与螺栓 */}
+/** 上板紧固与支撑：四根铝柱、上下螺栓与板面螺栓（第 4 层） */
+function FrameFasteners() {
+  const pillars: [number, number][] = [
+    [0.3, 0.24],
+    [-0.3, 0.24],
+    [0.3, -0.24],
+    [-0.3, -0.24],
+  ];
+
+  return (
+    <group>
       {pillars.map(([x, z], index) => (
         <group key={`pillar-${index}`}>
           <mesh position={[x, 0.31, z]} material={MATERIALS.steel}>
@@ -839,28 +902,6 @@ function Frame() {
           <Bolt position={[x, 0.428, z]} size={0.014} />
           <Bolt position={[x, 0.196, z]} size={0.014} />
         </group>
-      ))}
-
-      {ROTORS.map((rotor) => (
-        <Arm key={`arm-${rotor.propId}`} position={rotor.position} />
-      ))}
-      {ROTORS.map((rotor) => (
-        <MotorMount key={`mount-${rotor.propId}`} position={rotor.position} />
-      ))}
-      {ROTORS.map((rotor) => (
-        <ArmEndBracket key={`bracket-${rotor.propId}`} position={rotor.position} />
-      ))}
-      <Wiring />
-
-      {/* 机臂末端航灯：前绿后红，与真机一致 */}
-      {ROTORS.map((rotor) => (
-        <mesh
-          key={`nav-${rotor.propId}`}
-          position={[rotor.position[0] * 0.94, 0.262, rotor.position[2] * 0.94]}
-          material={rotor.position[2] > 0 ? MATERIALS.ledGreen : MATERIALS.ledRed}
-        >
-          <sphereGeometry args={[0.014, 10, 10]} />
-        </mesh>
       ))}
 
       {/* 上下板外侧的紧固螺栓 */}
@@ -873,6 +914,40 @@ function Frame() {
         <Bolt key={`plate-bolt-${index}`} position={[x, 0.426, z]} size={0.012} />
       ))}
     </group>
+  );
+}
+
+/** 单条机臂总成：碳管、快拆夹块、电机座、臂端支架、航灯与线束（第 8 层） */
+function FrameArm({ rotor }: { rotor: RotorSpec }) {
+  return (
+    <group>
+      <Arm position={rotor.position} />
+      <MotorMount position={rotor.position} />
+      <ArmEndBracket position={rotor.position} />
+      <ArmWiring rotor={rotor} />
+      {/* 机臂末端航灯：前绿后红，与真机一致 */}
+      <mesh
+        position={[rotor.position[0] * 0.94, 0.262, rotor.position[2] * 0.94]}
+        material={rotor.position[2] > 0 ? MATERIALS.ledGreen : MATERIALS.ledRed}
+      >
+        <sphereGeometry args={[0.014, 10, 10]} />
+      </mesh>
+    </group>
+  );
+}
+
+/** 下中心板：机臂与起落架安装面（第 10 层） */
+function FrameBottomPlate() {
+  return (
+    <RoundedBox
+      args={[0.72, 0.02, 0.56]}
+      radius={0.075}
+      smoothness={3}
+      position={[0, 0.21, 0.02]}
+      material={MATERIALS.plate}
+      castShadow
+      receiveShadow
+    />
   );
 }
 
@@ -1326,6 +1401,82 @@ const HOTSPOTS: { id: PartId; position: [number, number, number]; color: string 
   { id: 'vtx_01', position: [0.24, 0.13, -0.27], color: '#38bdf8' },
 ];
 
+/** 模型根组的装配变换：相机聚焦要按同一套位置/缩放换算锚点世界坐标 */
+const MODEL_POSITION: [number, number, number] = [0, -0.72, 0];
+const MODEL_SCALE = 1.35;
+
+/**
+ * 各部件锚点的世界坐标：由热点位置乘以模型缩放、再加上根组位移得到。
+ * 选中部件时相机按这个点推近，和点击热点看到的位置一致。
+ */
+export const PART_FOCUS_POINTS: Partial<Record<PartId, [number, number, number]>> =
+  Object.fromEntries(
+    HOTSPOTS.map(({ id, position }) => [
+      id,
+      [
+        position[0] * MODEL_SCALE + MODEL_POSITION[0],
+        position[1] * MODEL_SCALE + MODEL_POSITION[1],
+        position[2] * MODEL_SCALE + MODEL_POSITION[2],
+      ],
+    ]),
+  ) as Partial<Record<PartId, [number, number, number]>>;
+
+/** 部件在模型局部坐标下的锚点：导览关系线、装配虚线的端点直接复用这一份 */
+export const PART_ANCHORS = Object.fromEntries(
+  HOTSPOTS.map(({ id, position }) => [id, position]),
+) as Partial<Record<PartId, [number, number, number]>>;
+
+/**
+ * 选中标记：蓝色双环 + 圆点，始终面向相机。
+ * 部件没拆开时贴在锚点上；机架点选后贴到点击位置；拆解时跟着该层的分离进度走。
+ */
+function SelectionMarker({
+  partId,
+  localFocus,
+  progress,
+}: {
+  partId: PartId;
+  /** 3D 点选的局部坐标；清单点选为 null，用部件锚点 */
+  localFocus: [number, number, number] | null;
+  progress: MutableRefObject<number[]>;
+}) {
+  const ref = useRef<Group>(null);
+  const anchor = PART_ANCHORS[partId] ?? ([0, 0, 0] as [number, number, number]);
+  const offset = EXPLODE_OFFSETS[partId];
+  const layer = PART_EXPLODE_LAYER[partId];
+
+  useFrame(({ clock }) => {
+    const group = ref.current;
+    if (!group) return;
+    const p = localFocus || !offset || !layer ? 0 : (progress.current[layer - 1] ?? 0);
+    const dx = offset?.[0] ?? 0;
+    const dy = offset?.[1] ?? 0;
+    const dz = offset?.[2] ?? 0;
+    group.position.set(
+      localFocus ? localFocus[0] : anchor[0] + dx * p,
+      localFocus ? localFocus[1] : anchor[1] + dy * p,
+      localFocus ? localFocus[2] : anchor[2] + dz * p,
+    );
+    const pulse = 1 + Math.sin(clock.elapsedTime * 5) * 0.08;
+    group.scale.setScalar(pulse);
+  });
+
+  return (
+    <group ref={ref}>
+      <Billboard>
+        <mesh renderOrder={12}>
+          <ringGeometry args={[0.085, 0.1, 40]} />
+          <meshBasicMaterial color="#2563eb" transparent opacity={0.95} depthTest={false} />
+        </mesh>
+        <mesh renderOrder={12}>
+          <circleGeometry args={[0.024, 20]} />
+          <meshBasicMaterial color="#2563eb" transparent opacity={0.9} depthTest={false} />
+        </mesh>
+      </Billboard>
+    </group>
+  );
+}
+
 /** 程序化模型：按实机四旋翼搭建 —— 碳管折叠机臂、CNC 镂空电机座、臂端圆孔起落支架、
  *  U8 级外转子电机、折叠两叶桨、黑色 Cube 飞控 + 红色机载计算机、浅灰圆盘 GPS 长桅杆、
  *  机腹单包 LiPo 与四条红黑条纹斜撑起落架、四合一电调、电源模块、遥控接收机与图传 */
@@ -1334,37 +1485,176 @@ export function DroneModel({
   hovered,
   onHover,
   onSelect,
-  exploded = false,
+  activeFocus = null,
+  highlightSelection = false,
+  explodeLevel = 0,
   folded = false,
   visibleParts,
   showHotspots = true,
   labels,
   showLabels = false,
+  overlay,
 }: DroneModelProps) {
-  const progress = useExplodeProgress(exploded);
+  const level = Math.min(EXPLODE_LEVEL_MAX, Math.max(0, Math.round(explodeLevel)));
+  const progress = useExplodeLevels(level);
   const fold = useFoldProgress(folded);
   // 装配视图按清单渲染：未安装的部件连同热点一起隐藏
   const show = (id: string) => !visibleParts || visibleParts.includes(id);
 
+  /** 世界坐标的点击点换算到模型局部坐标，选中标记据此贴住被点的位置 */
+  const localFocus = activeFocus
+    ? (([
+        (activeFocus[0] - MODEL_POSITION[0]) / MODEL_SCALE,
+        (activeFocus[1] - MODEL_POSITION[1]) / MODEL_SCALE,
+        (activeFocus[2] - MODEL_POSITION[2]) / MODEL_SCALE,
+      ] as [number, number, number]))
+    : null;
+
+  const rootRef = useRef<Group>(null);
+
+  /**
+   * 选中淡化：选中某个部件时，其它部件临时换成半透明材质，选中项保持实色；
+   * 清空选择（关闭详情卡）时逐项还原。热点、标签与导览线不挂在部件组里，不参与淡化。
+   * 材质是模块级共享实例，所以淡化时给每个网格克隆一份，避免把选中项也一起改淡。
+   */
+  useEffect(() => {
+    if (!highlightSelection) return;
+    const root = rootRef.current;
+    if (!root) return;
+    const restores: Array<() => void> = [];
+
+    root.traverse((object) => {
+      const mesh = object as Mesh;
+      if (!mesh.isMesh) return;
+
+      // 向上找到最近的部件组：同一次遍历里机架四个子组都会归到 frame_01
+      let node: Object3D | null = mesh;
+      let owner: string | null = null;
+      while (node) {
+        const partId = node.userData?.partId;
+        if (typeof partId === 'string') {
+          owner = partId;
+          break;
+        }
+        node = node.parent;
+      }
+      if (!owner) return;
+
+      const dimmed = activePartId !== null && owner !== activePartId;
+      const stored = mesh.userData.dimOriginals as
+        | { materials: Material[]; wasArray: boolean }
+        | undefined;
+
+      if (dimmed && !stored) {
+        const wasArray = Array.isArray(mesh.material);
+        const originals = (wasArray ? mesh.material : [mesh.material]) as Material[];
+        const clones = originals.map((material) => {
+          const clone = material.clone();
+          clone.transparent = true;
+          clone.opacity = Math.min(clone.opacity, 0.3);
+          clone.depthWrite = false;
+          return clone;
+        });
+        mesh.userData.dimOriginals = { materials: originals, wasArray };
+        mesh.material = (wasArray ? clones : clones[0]) as Mesh['material'];
+        restores.push(() => {
+          clones.forEach((clone) => clone.dispose());
+          mesh.material = (wasArray ? originals : originals[0]) as Mesh['material'];
+          delete mesh.userData.dimOriginals;
+        });
+      } else if (!dimmed && stored) {
+        const clones = (Array.isArray(mesh.material) ? mesh.material : [mesh.material]) as Material[];
+        clones.forEach((clone) => clone.dispose());
+        mesh.material = (
+          stored.wasArray ? stored.materials : stored.materials[0]
+        ) as Mesh['material'];
+        delete mesh.userData.dimOriginals;
+      }
+    });
+
+    return () => restores.forEach((restore) => restore());
+  }, [activePartId, highlightSelection]);
+
   return (
-    <group position={[0, -0.72, 0]} scale={1.35}>
-      {/* 机架与机臂：碳板、铝柱、折叠机臂与航灯，独立成机架锚点 */}
+    <group ref={rootRef} position={MODEL_POSITION} scale={MODEL_SCALE}>
+      {highlightSelection && activePartId && show(activePartId) && (
+        <SelectionMarker
+          partId={activePartId as PartId}
+          localFocus={localFocus}
+          progress={progress}
+        />
+      )}
+      {/* 机架按装配层拆成四组：上板紧固 / 上中心板 / 四条机臂 / 下中心板，
+          仍共用 frame_01 这个选中与发现记录；点任何一个子装配都算选中机架 */}
       {show('frame_01') && (
-        <SelectableGroup id="frame_01" onSelect={onSelect} onHover={onHover}>
-          <Frame />
-        </SelectableGroup>
+        <>
+          <ExplodeGroup layer={4} progress={progress} offset={[0, 0.38, 0]}>
+            <SelectableGroup
+              id="frame_01"
+              framePart="fasteners"
+              onSelect={onSelect}
+              onHover={onHover}
+            >
+              <FrameFasteners />
+            </SelectableGroup>
+          </ExplodeGroup>
+          <ExplodeGroup layer={5} progress={progress} offset={[0, 0.26, 0]}>
+            <SelectableGroup
+              id="frame_01"
+              framePart="topPlate"
+              onSelect={onSelect}
+              onHover={onHover}
+            >
+              <FrameTopPlate />
+              <FrameHarness />
+            </SelectableGroup>
+          </ExplodeGroup>
+          {ROTORS.map((rotor) => {
+            const reach = Math.hypot(rotor.position[0], rotor.position[2]);
+            // 机臂沿各自方位径向张开，四条臂不会朝同一个方向偏
+            const offset: [number, number, number] = [
+              (rotor.position[0] / reach) * 0.42,
+              0,
+              (rotor.position[2] / reach) * 0.42,
+            ];
+            return (
+              <ExplodeGroup key={`frame-arm-${rotor.propId}`} layer={8} progress={progress} offset={offset}>
+                <SelectableGroup
+                  id="frame_01"
+                  framePart="arms"
+                  onSelect={onSelect}
+                  onHover={onHover}
+                >
+                  <FrameArm rotor={rotor} />
+                </SelectableGroup>
+              </ExplodeGroup>
+            );
+          })}
+          <ExplodeGroup layer={10} progress={progress} offset={[0, -0.26, 0]}>
+            <SelectableGroup
+              id="frame_01"
+              framePart="bottomPlate"
+              onSelect={onSelect}
+              onHover={onHover}
+            >
+              <FrameBottomPlate />
+            </SelectableGroup>
+          </ExplodeGroup>
+        </>
       )}
 
-      {/* 飞控：黑色 Cube 盒独立选中 */}
+      {/* 飞控：黑色 Cube 盒独立选中，第 3 层向上抬起 */}
       {show('fc_01') && (
-        <SelectableGroup id="fc_01" onSelect={onSelect} onHover={onHover}>
-          <FlightController />
-        </SelectableGroup>
+        <ExplodeGroup layer={3} progress={progress} offset={EXPLODE_OFFSETS.fc_01!}>
+          <SelectableGroup id="fc_01" onSelect={onSelect} onHover={onHover}>
+            <FlightController />
+          </SelectableGroup>
+        </ExplodeGroup>
       )}
 
-      {/* 起落架：爆炸时整体下沉 */}
+      {/* 起落架：爆炸时整体沉到最低层 */}
       {show('landing_01') && (
-        <ExplodeGroup progress={progress} offset={[0, -0.55, 0]}>
+        <ExplodeGroup layer={12} progress={progress} offset={EXPLODE_OFFSETS.landing_01!}>
           <SelectableGroup id="landing_01" onSelect={onSelect} onHover={onHover}>
             <LandingGear />
           </SelectableGroup>
@@ -1373,7 +1663,7 @@ export function DroneModel({
 
       {/* 电调：机腹前侧散热块向右前方分离 */}
       {show('esc_01') && (
-        <ExplodeGroup progress={progress} offset={[0.62, -0.1, 0.3]}>
+        <ExplodeGroup layer={9} progress={progress} offset={EXPLODE_OFFSETS.esc_01!}>
           <SelectableGroup id="esc_01" onSelect={onSelect} onHover={onHover}>
             <EscUnit />
           </SelectableGroup>
@@ -1382,7 +1672,7 @@ export function DroneModel({
 
       {/* 电源模块：向右上方分离 */}
       {show('pm_01') && (
-        <ExplodeGroup progress={progress} offset={[0.55, 0.3, 0.15]}>
+        <ExplodeGroup layer={9} progress={progress} offset={EXPLODE_OFFSETS.pm_01!}>
           <SelectableGroup id="pm_01" onSelect={onSelect} onHover={onHover}>
             <PowerModule />
           </SelectableGroup>
@@ -1391,7 +1681,7 @@ export function DroneModel({
 
       {/* 接收机：向尾部后方分离 */}
       {show('rx_01') && (
-        <ExplodeGroup progress={progress} offset={[0, 0.35, -0.5]}>
+        <ExplodeGroup layer={3} progress={progress} offset={EXPLODE_OFFSETS.rx_01!}>
           <SelectableGroup id="rx_01" onSelect={onSelect} onHover={onHover}>
             <Receiver />
           </SelectableGroup>
@@ -1400,7 +1690,7 @@ export function DroneModel({
 
       {/* 图传：向右后方分离 */}
       {show('vtx_01') && (
-        <ExplodeGroup progress={progress} offset={[0.72, -0.15, -0.25]}>
+        <ExplodeGroup layer={9} progress={progress} offset={EXPLODE_OFFSETS.vtx_01!}>
           <SelectableGroup id="vtx_01" onSelect={onSelect} onHover={onHover}>
             <VideoTransmitter />
           </SelectableGroup>
@@ -1409,7 +1699,7 @@ export function DroneModel({
 
       {/* 红色机载计算机：独立选中，爆炸时向上抬起 */}
       {show('computer_01') && (
-        <ExplodeGroup progress={progress} offset={[0, 0.55, 0.02]}>
+        <ExplodeGroup layer={2} progress={progress} offset={EXPLODE_OFFSETS.computer_01!}>
           <SelectableGroup id="computer_01" onSelect={onSelect} onHover={onHover}>
             <OnboardComputer />
           </SelectableGroup>
@@ -1418,7 +1708,7 @@ export function DroneModel({
 
       {/* 电池仓：爆炸时下沉，露出仓体围框 */}
       {show('bay_01') && (
-        <ExplodeGroup progress={progress} offset={[0, -0.32, 0]}>
+        <ExplodeGroup layer={11} progress={progress} offset={EXPLODE_OFFSETS.bay_01!}>
           <SelectableGroup id="bay_01" onSelect={onSelect} onHover={onHover}>
             <BatteryBay />
           </SelectableGroup>
@@ -1427,7 +1717,7 @@ export function DroneModel({
 
       {/* 动力电池：从电池仓向前抽出 */}
       {show('battery_01') && (
-        <ExplodeGroup progress={progress} offset={[0, -0.32, 0.6]}>
+        <ExplodeGroup layer={11} progress={progress} offset={EXPLODE_OFFSETS.battery_01!}>
           <SelectableGroup id="battery_01" onSelect={onSelect} onHover={onHover}>
             <BatteryPack />
           </SelectableGroup>
@@ -1436,7 +1726,7 @@ export function DroneModel({
 
       {/* 数传电台：向机腹左侧分离 */}
       {show('radio_01') && (
-        <ExplodeGroup progress={progress} offset={[-0.5, 0.12, -0.3]}>
+        <ExplodeGroup layer={9} progress={progress} offset={EXPLODE_OFFSETS.radio_01!}>
           <SelectableGroup id="radio_01" onSelect={onSelect} onHover={onHover}>
             <TelemetryRadio />
           </SelectableGroup>
@@ -1448,27 +1738,23 @@ export function DroneModel({
         const showProp = show(rotor.propId);
         if (!showMotor && !showProp) return null;
         return (
-          <ExplodeGroup
-            key={`explode-${rotor.propId}`}
+          <Rotor
+            key={`rotor-${rotor.propId}`}
+            spec={rotor}
+            activePartId={activePartId}
+            hovered={hovered}
+            fold={fold}
             progress={progress}
-            offset={[rotor.position[0] * 0.45, 0.55, rotor.position[2] * 0.45]}
-          >
-            <Rotor
-              spec={rotor}
-              activePartId={activePartId}
-              hovered={hovered}
-              fold={fold}
-              onSelect={onSelect}
-              onHover={onHover}
-              showMotor={showMotor}
-              showProp={showProp}
-            />
-          </ExplodeGroup>
+            onSelect={onSelect}
+            onHover={onHover}
+            showMotor={showMotor}
+            showProp={showProp}
+          />
         );
       })}
 
       {show('gps_01') && (
-        <ExplodeGroup progress={progress} offset={[0, 0.85, 0]}>
+        <ExplodeGroup layer={1} progress={progress} offset={EXPLODE_OFFSETS.gps_01!}>
           <Gps
             highlighted={activePartId === 'gps_01' || hovered === 'gps_01'}
             onSelect={onSelect}
@@ -1477,13 +1763,19 @@ export function DroneModel({
         </ExplodeGroup>
       )}
 
-      {/* 爆炸视图标签：只在展开时出现，位置随部件的分离偏移实时更新 */}
+      {/* 爆炸视图标签：只标已拆开的层，位置随该层分离进度实时更新 */}
       {showLabels &&
         labels &&
-        HOTSPOTS.filter(({ id }) => show(id) && EXPLODE_OFFSETS[id]).map(({ id, position }) => {
+        HOTSPOTS.filter(
+          ({ id }) =>
+            show(id) &&
+            EXPLODE_OFFSETS[id] &&
+            (PART_EXPLODE_LAYER[id] ?? 0) <= level,
+        ).map(({ id, position }) => {
           const text = labels[id];
           const offset = EXPLODE_OFFSETS[id];
-          if (!text || !offset) return null;
+          const layer = PART_EXPLODE_LAYER[id];
+          if (!text || !offset || !layer) return null;
           // 桨和电机的标签抬高到桨盘上方，避免压在旋转平面上
           const anchor: [number, number, number] =
             id === 'motor_01' || id.startsWith('prop_')
@@ -1495,6 +1787,7 @@ export function DroneModel({
               text={text}
               position={anchor}
               offset={offset}
+              layer={layer}
               progress={progress}
             />
           );
@@ -1510,7 +1803,7 @@ export function DroneModel({
             <mesh
               key={`hotspot-${id}`}
               position={position}
-              visible={!exploded}
+              visible={level === 0}
               scale={isHovered ? 1.7 : 1}
               onClick={(event) => {
                 event.stopPropagation();
@@ -1533,6 +1826,9 @@ export function DroneModel({
             </mesh>
           );
         })}
+
+      {/* 外部叠加层（数据流走线等）与机体共用同一套位置与缩放，坐标直接写模型局部坐标 */}
+      {overlay}
     </group>
   );
 }

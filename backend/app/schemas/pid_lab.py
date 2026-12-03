@@ -54,6 +54,9 @@ class PidSimulateIn(BaseModel):
     kp: float = Field(ge=0.0, le=100.0)
     ki: float = Field(ge=0.0, le=100.0)
     kd: float = Field(ge=0.0, le=100.0)
+    # 可选扰动：在指定时刻给被控对象一个速度冲量，用于观察抗扰能力
+    disturbance_time: float | None = Field(default=None, ge=0.0, le=60.0)
+    disturbance_magnitude: float | None = Field(default=None, ge=-100.0, le=100.0)
     user_id: str | None = Field(default=None, max_length=64)
 
 

@@ -1,0 +1,450 @@
+[
+  {
+    "id": "battery_lipo_01",
+    "nodeKey": "hardware/battery/lipo",
+    "title": "锂电池选型、放电与存储",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/config/safety",
+    "content": "## 单节电压与串数\n锂聚合物电池单节标称 **3.7V**，满充 **4.2V**，空电约 **3.0–3.5V**。6S 电池标称 22.2V、满充 25.2V，所以 6S 机型绝不能套用 4S 的低压保护阈值。\n`BAT1_N_CELLS` 告诉飞控串数，分压比由 `BAT1_V_DIV` 标定；两者错一个，地面站显示的电量就全错。\n\n## 放电能力\n持续电流 = 容量(Ah) × C 数。10000mAh、15C 的电池理论持续 150A，但实际要留 20% 余量，并受插头、线径与温升限制。\n内阻随循环次数上升，大电流下的压降 `ΔU = I × R` 会先触发低压保护，表现为「刚起飞就报警」。\n\n## 使用与存储\n- 长期存放保持 **3.8–3.85V/节**（约 50% 电量），放在 15–25℃ 干燥处；满电或亏电存放都会加速衰减。\n- 充电必须有人看管，使用防爆袋；鼓包、破皮、跌落变形的电池直接退役。\n- 飞行后等电池冷却再充电；不要飞到单节 3.5V 以下。",
+    "quizzes": [
+      {
+        "id": "q_601",
+        "question": "6S 锂电池的满充电压是多少？",
+        "options": ["22.2V", "25.2V", "16.8V", "29.4V"],
+        "answerIndex": 1,
+        "explanation": "单节满充 4.2V，6S 即 6 × 4.2 = 25.2V；22.2V 是标称电压。"
+      },
+      {
+        "id": "q_602",
+        "question": "锂电池长期存放时，单节电压应保持在什么范围？",
+        "options": ["4.2V 左右", "3.8–3.85V", "3.0V 以下", "2.5V 左右"],
+        "answerIndex": 1,
+        "explanation": "3.8–3.85V 约对应 50% 电量，可减缓容量衰减；满电或亏电存放都会加速老化。"
+      },
+      {
+        "id": "q_603",
+        "question": "10000mAh、15C 的电池，理论持续放电电流是多少？",
+        "options": ["15A", "100A", "150A", "1500A"],
+        "answerIndex": 2,
+        "explanation": "10Ah × 15C = 150A。工程上还要留余量，并考虑插头与线径的载流能力。"
+      }
+    ]
+  },
+  {
+    "id": "esc_proto_01",
+    "nodeKey": "hardware/esc/protocol",
+    "title": "电调协议：PWM、OneShot 与 DShot",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/advanced_config/esc_calibration",
+    "content": "## 从 PWM 到 DShot\n- **PWM**：常见 400Hz，脉宽 1000–2000µs，一路一根信号线，延迟高、易受干扰。\n- **OneShot125/42**：把脉宽缩短到 125µs / 42µs，仍然是模拟量。\n- **DShot150/300/600/1200**：全数字帧，自带 CRC，抗干扰强；DShot600 是 5 寸与 7 寸机的常用档位。\n- **BDShot**：在 DShot 线上反向回传电机 RPM，可用于 RPM 滤波与动态陷波。\n\n## 行程校准\nPWM 电调首次使用要校准油门行程：飞控输出最高油门 → 电调上电听到提示音 → 油门拉到最低 → 确认音。DShot 不需要行程校准，但要在飞控里选对协议，否则电调不转或持续蜂鸣。\n\n## 选型与焊接\n四合一电调关注持续电流、burst 电流、支持的电池串数与固件（BLHeli_S / BLHeli_32 / AM32）。电源焊盘旁必须并联低 ESR 电解电容，抑制长线电感引起的电压尖峰；信号地与功率地分开走，避免大电流干扰信号。",
+    "quizzes": [
+      {
+        "id": "q_604",
+        "question": "DShot 相比传统 PWM 的核心优势是什么？",
+        "options": ["电压更高", "数字帧带 CRC，抗干扰且可回传", "不需要电调", "只能用于固定翼"],
+        "answerIndex": 1,
+        "explanation": "DShot 是数字协议，帧内带校验，抗干扰能力强，BDShot 还能回传电机转速。"
+      },
+      {
+        "id": "q_605",
+        "question": "下面哪种电调协议通常不需要做油门行程校准？",
+        "options": ["PWM", "OneShot125", "DShot", "模拟电压调速"],
+        "answerIndex": 2,
+        "explanation": "DShot 使用数字量表示油门，不存在模拟脉宽漂移，因此不需要行程校准。"
+      },
+      {
+        "id": "q_606",
+        "question": "四合一电调电源焊盘旁并联电解电容的主要作用是什么？",
+        "options": ["提高电池容量", "抑制长线电感引起的电压尖峰", "给飞控供电", "降低电机转速"],
+        "answerIndex": 1,
+        "explanation": "低 ESR 电容可吸收电机换相产生的电压尖峰，保护 MOS 管与飞控。"
+      }
+    ]
+  },
+  {
+    "id": "prop_select_01",
+    "nodeKey": "hardware/prop/selection",
+    "title": "桨叶选型、正反桨与动平衡",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/airframes/airframe_reference",
+    "content": "## 桨径、桨距与 KV\n四位型号如 `1045` 表示 10 英寸直径、4.5 英寸螺距；`9450` 是 9.4 英寸直径、5.0 英寸螺距。\n- 大桨径 + 低 KV：效率高、续航长，但响应慢，电机与电调发热风险高。\n- 小桨径 + 高 KV：响应快，适合竞速与抗风，但效率偏低。\n选桨先看电机厂家推荐的桨径范围，再用悬停油门判断：悬停长期高于 60% 说明动力余量不足。\n\n## 正反桨与安装\n对角同向、相邻反向。桨叶上的箭头或桨夹颜色用于区分 CW / CCW；装反会让偏航通道持续修正，严重时无法起飞。螺母必须拧紧，自锁桨夹要检查卡簧是否到位。\n\n## 动平衡与检查\n桨叶缺口、裂纹、变形都会引入高频振动，直接污染 IMU。换桨要成对更换，新桨先做动平衡；飞行前检查桨根是否有裂纹、螺丝是否松动。高原、高温环境下空气密度下降，同样桨叶的可用推力会明显减少。",
+    "quizzes": [
+      {
+        "id": "q_607",
+        "question": "桨叶型号 1045 中的两个数字分别代表什么？",
+        "options": ["重量与转速", "直径与螺距", "螺距与重量", "KV 与直径"],
+        "answerIndex": 1,
+        "explanation": "1045 表示 10 英寸直径、4.5 英寸螺距，是航模桨的常见命名方式。"
+      },
+      {
+        "id": "q_608",
+        "question": "多旋翼悬停时油门长期高于 60%，通常说明什么？",
+        "options": ["动力余量不足", "电池电压过高", "桨叶装反", "飞控未校准"],
+        "answerIndex": 0,
+        "explanation": "悬停油门长期偏高说明推力余量小，机动与抗风能力会不足，应减重或调整动力配置。"
+      },
+      {
+        "id": "q_609",
+        "question": "桨叶缺口或裂纹最直接的后果是什么？",
+        "options": ["增加续航", "引入高频振动并污染 IMU", "降低电机 KV", "提高 GPS 精度"],
+        "answerIndex": 1,
+        "explanation": "损伤桨叶会破坏动平衡，产生高频振动，进而影响姿态估计与控制。"
+      }
+    ]
+  },
+  {
+    "id": "vib_01",
+    "nodeKey": "hardware/vibration",
+    "title": "振动来源、日志判断与减震",
+    "category": "HARDWARE",
+    "difficulty": 3,
+    "sourceUrl": "https://docs.px4.io/main/en/log/flight_review",
+    "content": "## 振动从哪里来\n多旋翼的高频振动主要来自：桨叶不平衡、电机轴承磨损、机臂与起落架共振、线缆与电池晃动、减震垫过硬或过软。振动会先进入加速度计与陀螺仪，再污染姿态估计。\n\n## 在日志里确认\n把 `.ulg` 上传 Flight Review，看 **原始加速度**：理想情况下三条曲线很细；若悬停时 Z 轴曲线碰到 X/Y 轴，说明振动已经过大。再看频谱密度，绿色为正常，出现明显黄色/红色峰值就要处理。EKF 创新变大、姿态跟踪变差、电机异常发热，通常都是振动的下游表现。\n\n## 处理顺序\n1. 先做机械处理：桨叶动平衡、紧固螺丝、更换减震球、固定线缆。\n2. 再检查飞控安装：减震垫不能压死，也不能让飞控碰机架。\n3. 最后才动滤波参数，如 `IMU_GYRO_CUTOFF`、`IMU_ACCEL_CUTOFF` 或动态陷波。\n用滤波掩盖机械问题只会增加相位滞后，降低控制余量。",
+    "quizzes": [
+      {
+        "id": "q_610",
+        "question": "Flight Review 中判断振动过大的常用依据是什么？",
+        "options": ["电池电压曲线", "原始加速度中 Z 轴是否触碰 X/Y 轴", "GPS 星数", "遥控器 RSSI"],
+        "answerIndex": 1,
+        "explanation": "悬停或慢速飞行时，若 Z 轴原始加速度曲线碰到 X/Y 轴，说明振动水平过高。"
+      },
+      {
+        "id": "q_611",
+        "question": "发现振动偏大时，正确的处理顺序是什么？",
+        "options": ["先降滤波再查机械", "先换飞控", "先处理机械问题，再考虑滤波", "直接提高控制增益"],
+        "answerIndex": 2,
+        "explanation": "机械问题是根因，滤波只能掩盖现象；先做动平衡与紧固，最后才调整滤波参数。"
+      },
+      {
+        "id": "q_612",
+        "question": "振动过大通常不会直接导致下面哪项？",
+        "options": ["姿态估计漂移", "电机发热", "EKF 创新变大", "GPS 卫星数量增加"],
+        "answerIndex": 3,
+        "explanation": "振动影响 IMU 与状态估计，不会让 GPS 卫星数量增加。"
+      }
+    ]
+  },
+  {
+    "id": "frame_mat_01",
+    "nodeKey": "hardware/frame/material",
+    "title": "机架材料、轴距与结构刚度",
+    "category": "HARDWARE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/airframes/airframe_reference",
+    "content": "## 常见材料\n- **碳纤维板/管**：比强度高、刚性好，是机架主流；但导电，螺丝孔与边缘容易分层，钻孔后要涂胶封边。\n- **铝合金**：加工方便、吸振，但重量大，适合电机座与折叠件。\n- **工程塑料/注塑件**：一致性好、成本低，适合消费级机身，强度和耐温不如碳纤维。\n\n## 轴距与刚度\n轴距要保证相邻桨尖有足够间隙，通常轴距不小于桨径的 1.4–1.6 倍；间隙不足会在机动时发生桨叶干涉。\n机架刚度决定控制带宽：机臂越软，越容易在电机转频附近共振。折叠机架的铰链间隙是常见振源，需要定期检查并锁紧。\n\n## 装配细节\n螺丝使用中等强度螺纹胶，碳板孔位加垫片分散应力；电池仓与飞控仓要隔离，避免电池晃动带动飞控。维修后先在地面做低油门测试，确认无异常振动再起飞。",
+    "quizzes": [
+      {
+        "id": "q_613",
+        "question": "碳纤维机架加工后为什么要对孔位和边缘涂胶封边？",
+        "options": ["增加颜色", "防止分层并隔绝导电纤维", "减轻重量", "提高电池容量"],
+        "answerIndex": 1,
+        "explanation": "碳纤维导电且孔位边缘易分层，封边可提高结构可靠性并降低短路风险。"
+      },
+      {
+        "id": "q_614",
+        "question": "轴距与桨径的关系通常是？",
+        "options": ["轴距越小越好", "轴距约为桨径的 1.4–1.6 倍以保证桨尖间隙", "轴距必须等于桨径", "两者没有关系"],
+        "answerIndex": 1,
+        "explanation": "足够的桨尖间隙可避免机动时桨叶干涉，工程上常按桨径的 1.4–1.6 倍选择轴距。"
+      },
+      {
+        "id": "q_615",
+        "question": "折叠机架铰链间隙过大最可能带来什么问题？",
+        "options": ["GPS 信号变强", "引入振动与结构松动", "电池内阻下降", "遥控距离增加"],
+        "answerIndex": 1,
+        "explanation": "铰链间隙会在飞行中产生相对运动与振动，是常见的机架振源。"
+      }
+    ]
+  },
+  {
+    "id": "mavlink_v2_01",
+    "nodeKey": "link/mavlink/v2",
+    "title": "MAVLink 2 帧结构、心跳与消息速率",
+    "category": "PROTOCOL",
+    "difficulty": 3,
+    "sourceUrl": "https://mavlink.io/zh/guide/",
+    "content": "## 帧结构\nMAVLink 2 帧以 `0xFD` 开头，依次是载荷长度、不兼容标志、兼容标志、序号、系统 ID、组件 ID、24 位消息 ID、载荷、2 字节校验；启用签名时末尾再加 13 字节签名。MAVLink 1 使用 `0xFE` 与 8 位消息 ID，因此 v2 才能容纳 24 位消息编号。\n\n## 心跳与连接\n每个组件以约 **1Hz** 广播 `HEARTBEAT`。地面站连续丢失 4–5 个心跳就认为链路断开；心跳应与其他消息在同一健康线程中发送，线程卡死时心跳自然停止，便于上层发现故障。\n\n## 常用消息与速率\n- `HEARTBEAT`(0)、`SYS_STATUS`(1)、`ATTITUDE`(30)、`GLOBAL_POSITION_INT`(33)\n- `COMMAND_LONG`(76)、`SET_POSITION_TARGET_LOCAL_NED`(84)、`BATTERY_STATUS`(147)\n用 `MAV_CMD_SET_MESSAGE_INTERVAL` 调整单条消息频率，该设置只作用于收到命令的那条链路。带宽紧张时优先降低高频姿态消息，不要停掉心跳。",
+    "quizzes": [
+      {
+        "id": "q_616",
+        "question": "MAVLink 2 帧的起始字节是什么？",
+        "options": ["0xFE", "0xFD", "0xAA", "0x55"],
+        "answerIndex": 1,
+        "explanation": "MAVLink 2 以 0xFD 开头；0xFE 是 MAVLink 1 的起始字节。"
+      },
+      {
+        "id": "q_617",
+        "question": "MAVLink 组件通常以多高频率广播 HEARTBEAT？",
+        "options": ["1Hz", "10Hz", "50Hz", "100Hz"],
+        "answerIndex": 0,
+        "explanation": "心跳通常为 1Hz，连续丢失 4–5 个心跳即判定链路断开。"
+      },
+      {
+        "id": "q_618",
+        "question": "用 MAV_CMD_SET_MESSAGE_INTERVAL 调整消息频率时，作用范围是？",
+        "options": ["所有链路", "仅收到命令的那条链路", "仅 USB 链路", "仅机载计算机"],
+        "answerIndex": 1,
+        "explanation": "该命令只影响接收命令的链路；多链路场景需要对每条链路分别设置。"
+      }
+    ]
+  },
+  {
+    "id": "link_budget_01",
+    "nodeKey": "link/telemetry/budget",
+    "title": "链路带宽、消息速率与射频余量",
+    "category": "PROTOCOL",
+    "difficulty": 3,
+    "sourceUrl": "https://mavlink.io/zh/guide/message_rates.html",
+    "content": "## 串口速率不等于空中速率\n57600 8N1 的理论吞吐约 5.76 KB/s，实际可用通常只有 50%–70%。一条 `ATTITUDE` 约 28 字节，若以 50Hz 发送就占 1.4 KB/s；再叠加位置、电池、状态消息，低波特率链路很快饱和。\n\n## 带宽分配\n- 保持 `HEARTBEAT` 1Hz，任何情况下都不能停。\n- 姿态/位置按任务需要降频，测绘航线可把姿态降到 10Hz。\n- 只在需要时开启高带宽消息，例如 `OBSTACLE_DISTANCE`、`TRAJECTORY_REPRESENTATION`。\n- 机载计算机需要的高频数据走独立串口或网口，不与人机遥测抢同一条链路。\n\n## 射频侧\n链路余量 = 发射功率 + 两端天线增益 − 线损 − 接收灵敏度，工程上要留 10–20dB 衰落余量。天线极化方向要一致，地面站天线尽量抬高并避开金属遮挡；433/868/915MHz 绕射好但带宽低，2.4GHz 带宽高但穿透差。",
+    "quizzes": [
+      {
+        "id": "q_619",
+        "question": "降低遥测带宽压力时，下面哪种做法是正确的？",
+        "options": ["关闭 HEARTBEAT", "降低高频姿态消息频率但保留心跳", "提高所有消息频率", "拔掉数传天线"],
+        "answerIndex": 1,
+        "explanation": "心跳是链路存活的判据，必须保留；应降低非必要高频消息的速率。"
+      },
+      {
+        "id": "q_620",
+        "question": "工程上链路预算通常需要预留多少衰落余量？",
+        "options": ["0–3dB", "10–20dB", "50–60dB", "不需要余量"],
+        "answerIndex": 1,
+        "explanation": "环境遮挡与姿态变化会带来衰落，通常预留 10–20dB 才能保证链路稳定。"
+      },
+      {
+        "id": "q_621",
+        "question": "2.4GHz 相比 433MHz 链路的主要特点是什么？",
+        "options": ["绕射更强、带宽更低", "带宽更高、穿透与绕射更差", "完全不受遮挡影响", "只能传输心跳"],
+        "answerIndex": 1,
+        "explanation": "频率越高可用带宽越大，但穿透与绕射能力越差。"
+      }
+    ]
+  },
+  {
+    "id": "qgc_survey_01",
+    "nodeKey": "link/gcs/survey",
+    "title": "QGC 测绘航线：重叠率、GSD 与任务上传",
+    "category": "PROTOCOL",
+    "difficulty": 3,
+    "sourceUrl": "https://docs.qgroundcontrol.com/master/en/qgc-user-guide/plan_view/plan_view.html",
+    "content": "## 规划视图的模式\nQGC 的 Plan 视图提供 Waypoints、Survey、Corridor Scan、Structure Scan。Survey 用于多边形区域的正射影像：绘制测区后设置航线角度、旁向间距、相对航高与相机参数，QGC 会自动生成网格航线。\n\n## 重叠率与 GSD\n- 航向重叠常用 **70%–80%**，旁向重叠 **60%–70%**，保证空三拼接有足够同名点。\n- 地面分辨率 `GSD = 像元尺寸 × 相对航高 / 焦距`。想提高分辨率就降低航高或换更长焦距，而不是一味增加重叠。\n- 测区高差大时开启 Terrain Following，否则定高飞行会导致局部 GSD 与重叠率不达标。\n\n## 上传前检查\n确认起飞点、返航高度、航线速度、相机触发方式与电池余量；任务文件是 `.plan` JSON，可在机队之间复用。上传后先在地面站核对航点数量与总航程，再解锁起飞。",
+    "quizzes": [
+      {
+        "id": "q_622",
+        "question": "测绘航线中常用的航向重叠率是多少？",
+        "options": ["20%–30%", "40%–50%", "70%–80%", "95%–100%"],
+        "answerIndex": 2,
+        "explanation": "航向重叠常用 70%–80%，旁向重叠 60%–70%，以保证空三拼接质量。"
+      },
+      {
+        "id": "q_623",
+        "question": "在相机与焦距不变时，提高地面分辨率（减小 GSD）应该怎么做？",
+        "options": ["提高飞行高度", "降低飞行高度", "增大旁向间距", "降低重叠率"],
+        "answerIndex": 1,
+        "explanation": "GSD 与相对航高成正比，降低航高可提高分辨率。"
+      },
+      {
+        "id": "q_624",
+        "question": "测区高差较大时，为避免局部重叠率不足应开启什么功能？",
+        "options": ["Terrain Following", "Return to Launch", "GeoFence", "Orbit"],
+        "answerIndex": 0,
+        "explanation": "地形跟随能让飞行器相对地面保持恒定高度，从而稳定 GSD 与重叠率。"
+      }
+    ]
+  },
+  {
+    "id": "geofence_01",
+    "nodeKey": "link/safety/geofence",
+    "title": "电子围栏与越界保护",
+    "category": "PROTOCOL",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/config/safety",
+    "content": "## 围栏能做什么\nPX4 的 Geofence 可限制最大水平距离、最大高度与自定义多边形区域。触发越界后按 `GF_ACTION` 执行警告、保持、返航或降落；常见配置是「警告 → 返航 → 降落」逐级升级。\n\n## 关键参数\n- `GF_ACTION`：越界动作。\n- `GF_MAX_HOR_DIST`：最大水平距离（米）。\n- `GF_MAX_VER_DIST`：最大高度（米）。\n- 多边形围栏在 QGC 的 Plan → Geofence 中绘制并上传。\n\n## 使用要点\n围栏高度必须低于法规与空域限制，返航高度要高于航线沿途障碍物；起飞前确认 Home 点已正确记录，否则返航会指向错误位置。\n电子围栏只是飞行器自身的保护逻辑，不能替代空域申请与禁飞区核查；机场、军事管理区等限制区域必须在地面提前确认。",
+    "quizzes": [
+      {
+        "id": "q_625",
+        "question": "PX4 中控制越界动作的参数是哪个？",
+        "options": ["GF_ACTION", "COM_RC_LOSS_T", "MPC_XY_VEL_MAX", "BAT1_CRIT_THR"],
+        "answerIndex": 0,
+        "explanation": "GF_ACTION 决定越界后执行警告、保持、返航还是降落。"
+      },
+      {
+        "id": "q_626",
+        "question": "设置电子围栏时，下面哪项检查最重要？",
+        "options": ["电池颜色", "Home 点与返航高度是否正确", "桨叶品牌", "地面站语言"],
+        "answerIndex": 1,
+        "explanation": "返航依赖正确的 Home 点与高于障碍物的返航高度，否则保护动作本身会造成风险。"
+      },
+      {
+        "id": "q_627",
+        "question": "电子围栏能否替代空域申请与禁飞区核查？",
+        "options": ["能，完全等价", "不能，只是飞行器自身的保护逻辑", "只在夜间可以", "仅限 7kg 以下机型"],
+        "answerIndex": 1,
+        "explanation": "电子围栏是机上保护功能，空域合规仍需在地面按法规与空域信息确认。"
+      }
+    ]
+  },
+  {
+    "id": "ros2_bridge_01",
+    "nodeKey": "link/ros2/uxrce",
+    "title": "ROS 2 与 PX4：uXRCE-DDS 桥接",
+    "category": "PROTOCOL",
+    "difficulty": 3,
+    "sourceUrl": "https://docs.px4.io/main/zh/ros2/user_guide",
+    "content": "## uXRCE-DDS 是什么\nPX4 从 v1.14 起内置 uXRCE-DDS 客户端，把 uORB 消息映射成 ROS 2 话题。机载计算机运行 MicroXRCEAgent，通过串口或 UDP 与飞控连接，不再需要 MAVROS 做协议转换。\n\n## 常用话题\n- 输出：`/fmu/out/vehicle_status`、`/fmu/out/vehicle_local_position`、`/fmu/out/sensor_combined`\n- 输入：`/fmu/in/offboard_control_mode`、`/fmu/in/trajectory_setpoint`、`/fmu/in/vehicle_command`\n消息类型来自 `px4_msgs`，时间戳使用飞控时间基准。\n\n## Offboard 流程\n先以不低于 2Hz 持续发布 `OffboardControlMode` 与设定值，再请求 OFFBOARD 模式，最后解锁。停止发流超过 `COM_OF_LOSS_T` 会触发失控保护。首次验证放在 SITL，真机必须保留遥控接管与紧急降落手段。",
+    "quizzes": [
+      {
+        "id": "q_628",
+        "question": "uXRCE-DDS 在 PX4 与 ROS 2 之间起什么作用？",
+        "options": ["把 uORB 消息映射为 ROS 2 话题", "给电池充电", "替代电调", "负责 GPS 定位"],
+        "answerIndex": 0,
+        "explanation": "uXRCE-DDS 是 PX4 内置的中间件桥，把 uORB 消息暴露为 ROS 2 话题。"
+      },
+      {
+        "id": "q_629",
+        "question": "进入 Offboard 模式前必须先做什么？",
+        "options": ["先关闭遥控器", "持续发送控制模式与设定值", "拔掉 GPS", "降低电池电压"],
+        "answerIndex": 1,
+        "explanation": "PX4 要求外部控制器持续提供设定值作为 proof-of-life，先发流再切模式。"
+      },
+      {
+        "id": "q_630",
+        "question": "Offboard 设定值中断超过 COM_OF_LOSS_T 会发生什么？",
+        "options": ["自动加速", "触发配置的失控保护动作", "进入校准模式", "GPS 重启"],
+        "answerIndex": 1,
+        "explanation": "失去设定值流后，PX4 会按 COM_OF_LOSS_T 触发失控保护，避免飞行器继续执行不可控指令。"
+      }
+    ]
+  },
+  {
+    "id": "px4_param_01",
+    "nodeKey": "code/px4/params",
+    "title": "PX4 参数体系与安全修改流程",
+    "category": "CODE",
+    "difficulty": 3,
+    "sourceUrl": "https://docs.px4.io/main/zh/advanced_config/parameters.html",
+    "content": "## 命名规则\nPX4 参数扁平且全大写，用前缀分组：\n- `SYS_` 系统与机架、`MAV_` 链路、`MPC_` 姿态/位置控制\n- `EKF2_` 状态估计、`BAT1_` 电池、`COM_` 通信与失控保护\n- `CAL_` 校准、`IMU_` 传感器、`SDLOG_` 日志\n参数元数据包含默认值、范围与单位，QGC 参数页可直接搜索并修改。\n\n## 修改与保存\n部分参数修改后要重启飞控或对应模块才生效；批量修改前先导出 `.params` 备份，再逐项验证。不同固件版本的参数名会变化，例如电池参数从 `BAT_` 迁移到 `BAT1_`，不要直接套用旧机参数文件。\n\n## 常看的几组\n`SYS_AUTOSTART` 机架类型、`MPC_XY_VEL_MAX` 水平最大速度、`MPC_Z_VEL_MAX_UP/DN` 升降速度、`COM_RC_LOSS_T` 遥控失联判定、`COM_OF_LOSS_T` Offboard 失联判定、`BAT1_CRIT_THR` 低电返航阈值。",
+    "quizzes": [
+      {
+        "id": "q_631",
+        "question": "PX4 中 EKF2_ 前缀的参数属于哪类配置？",
+        "options": ["电池", "状态估计", "日志", "遥控器"],
+        "answerIndex": 1,
+        "explanation": "EKF2_ 是扩展卡尔曼滤波状态估计相关参数。"
+      },
+      {
+        "id": "q_632",
+        "question": "批量修改参数前最稳妥的做法是什么？",
+        "options": ["直接照抄他人参数", "先导出 .params 备份再逐项验证", "同时改完所有参数", "关闭日志"],
+        "answerIndex": 1,
+        "explanation": "备份可在异常时快速回退，逐项验证能定位问题参数。"
+      },
+      {
+        "id": "q_633",
+        "question": "哪组参数决定遥控失联后的判定时间？",
+        "options": ["MPC_XY_VEL_MAX", "COM_RC_LOSS_T", "BAT1_V_DIV", "SDLOG_MODE"],
+        "answerIndex": 1,
+        "explanation": "COM_RC_LOSS_T 是遥控信号丢失的判定超时时间。"
+      }
+    ]
+  },
+  {
+    "id": "pid_01",
+    "nodeKey": "code/control/pid",
+    "title": "多旋翼 PID：串级结构与调参顺序",
+    "category": "CODE",
+    "difficulty": 3,
+    "sourceUrl": "https://docs.px4.io/main/zh/config_mc/pid_tuning_guide_multicopter.html",
+    "content": "## 串级结构\n多旋翼控制是串级回路：位置 → 速度 → 姿态角 → 角速率 → 混控输出。内环角速率带宽最高，也最关键；内环不稳，外环怎么调都不会好。\n\n## P / I / D 的作用\n- **P**：提高响应速度，过大会高频振荡。\n- **I**：消除稳态误差，过大引起低频摆动与积分饱和。\n- **D**：抑制超调，但对噪声敏感，必须配合滤波。\n\n## 调参顺序\n1. 先解决振动，确认桨叶与机架正常。\n2. 调角速率环：先把 P 加到轻微振荡再回退，再加 D 抑制超调，最后加少量 I。\n3. 调姿态角 P，观察到跟随变快且不振荡。\n4. 最后调位置/速度环，避免外环掩盖内环问题。\n用 QGC 的 PID 调参工具看阶跃响应：上升时间、超调量、稳态误差三项一起看。增益过高会电机发热、日志出现高频振荡；过低则响应迟钝、抗风差。",
+    "quizzes": [
+      {
+        "id": "q_634",
+        "question": "多旋翼串级控制中，带宽最高、最关键的回路是哪个？",
+        "options": ["位置环", "速度环", "角速率环", "任务规划"],
+        "answerIndex": 2,
+        "explanation": "角速率环是最内环，直接驱动执行器，其稳定性决定整个控制链的表现。"
+      },
+      {
+        "id": "q_635",
+        "question": "PID 中 D 项过大的典型问题是什么？",
+        "options": ["响应变慢", "对噪声敏感、电机发热", "消除稳态误差", "增加续航"],
+        "answerIndex": 1,
+        "explanation": "D 项放大高频噪声，过大会造成电机抖动与发热，必须配合滤波使用。"
+      },
+      {
+        "id": "q_636",
+        "question": "调参时为什么要先解决振动？",
+        "options": ["振动会让电池容量变大", "振动会污染 IMU，使增益调整失真", "振动能提高 GPS 精度", "振动与 PID 无关"],
+        "answerIndex": 1,
+        "explanation": "振动会进入陀螺仪与加速度计，导致误判振荡来源，必须先做机械处理。"
+      }
+    ]
+  },
+  {
+    "id": "log_review_01",
+    "nodeKey": "code/logs/flightreview",
+    "title": "ULog 与 Flight Review 日志分析",
+    "category": "CODE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/log/flight_review.html",
+    "content": "## 日志从哪来\nPX4 把飞行日志写入 SD 卡 `.ulg`（ULog 二进制）。`SDLOG_MODE` 决定何时开始记录，`SDLOG_PROFILE` 决定记录哪些消息集；排查控制问题时要确保姿态、位置、传感器与执行器消息都被记录。\n\n## 获取与上传\nQGC → Analyze → Log Download 下载日志，或直接读取 SD 卡 `log` 目录。把 `.ulg` 上传 Flight Review，可查看振动、姿态跟踪、EKF 创新、电池电压与 GPS 质量。\n\n## 排查顺序\n1. **振动**：原始加速度与频谱，先排除机械问题。\n2. **EKF**：创新序列是否超限、是否频繁切换传感器。\n3. **姿态跟踪**：期望与实测是否贴合，是否有持续偏差。\n4. **执行器**：`actuator_outputs` 是否长期饱和。\n5. **电源**：电压跌落与电流峰值是否触发保护。\n日志缺失常见于 SD 卡速度不足、飞行中掉电或卡未插好；每次飞行前确认日志正常写入。",
+    "quizzes": [
+      {
+        "id": "q_637",
+        "question": "PX4 飞行日志的默认格式是什么？",
+        "options": ["CSV", "ULog（.ulg）", "JSON", "MP4"],
+        "answerIndex": 1,
+        "explanation": "PX4 使用 ULog 二进制格式记录飞行日志，文件后缀为 .ulg。"
+      },
+      {
+        "id": "q_638",
+        "question": "日志分析的推荐顺序中，第一步应该看什么？",
+        "options": ["电池颜色", "振动", "遥控器外观", "任务航点名称"],
+        "answerIndex": 1,
+        "explanation": "振动会影响几乎所有传感器数据，先排除振动才能正确解读后续曲线。"
+      },
+      {
+        "id": "q_639",
+        "question": "下面哪项不是日志缺失的常见原因？",
+        "options": ["SD 卡速度不足", "飞行中掉电", "SD 卡未插好", "GPS 卫星过多"],
+        "answerIndex": 3,
+        "explanation": "日志缺失与存储和供电有关，GPS 卫星数量不会导致日志写入失败。"
+      }
+    ]
+  },
+  {
+    "id": "sitl_gazebo_01",
+    "nodeKey": "code/simulator/gazebo",
+    "title": "PX4 SITL 与 Gazebo 仿真",
+    "category": "CODE",
+    "difficulty": 2,
+    "sourceUrl": "https://docs.px4.io/main/zh/simulation/",
+    "content": "## SITL 的作用\nSITL 让 PX4 固件运行在电脑上，Gazebo 提供物理与传感器仿真。适合验证参数、任务航线、Offboard 逻辑与失控保护，不需要真机，也不会炸机。\n\n## 启动方式\n```bash\nmake px4_sitl gazebo          # Gazebo Classic\nmake px4_sitl gz_x500         # 新版 Gazebo\nHEADLESS=1 make px4_sitl gz_x500\n```\n启动后 QGC 通过 UDP 14550 自动连接，MAVROS/ROS 2 常用 14540。`PX4_SIM_SPEED_FACTOR` 可加速仿真时间，适合跑长航时任务。\n\n## 使用边界\n仿真无法复现真实振动、磁干扰、电机老化与链路遮挡，因此仿真通过不等于真机安全。推荐流程是「SITL 验证逻辑 → 系留/低空测试 → 全流程飞行」，每一级都保留人工接管。",
+    "quizzes": [
+      {
+        "id": "q_640",
+        "question": "SITL 的主要用途是什么？",
+        "options": ["替代真实电池", "在电脑上运行固件并验证逻辑", "给飞控烧录引导程序", "提高 GPS 精度"],
+        "answerIndex": 1,
+        "explanation": "SITL 在电脑上运行 PX4 固件，配合 Gazebo 验证参数、任务与控制逻辑。"
+      },
+      {
+        "id": "q_641",
+        "question": "SITL 启动后 QGC 通常通过哪个 UDP 端口自动连接？",
+        "options": ["14550", "80", "443", "5760"],
+        "answerIndex": 0,
+        "explanation": "SITL 默认向 UDP 14550 发送 MAVLink，QGC 会自动连接。"
+      },
+      {
+        "id": "q_642",
+        "question": "为什么说「仿真通过不等于真机安全」？",
+        "options": ["仿真不能复现振动、磁干扰与链路遮挡等真实因素", "仿真软件没有电池", "真机不需要测试", "Gazebo 不能显示三维画面"],
+        "answerIndex": 0,
+        "explanation": "真实环境的机械、电磁与射频因素无法完全仿真，真机仍需分级验证并保留人工接管。"
+      }
+    ]
+  }
+]

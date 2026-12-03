@@ -35,6 +35,15 @@ class Settings(BaseSettings):
     # 非空时把实时遥测录到该 JSONL（相对路径基于后端工作目录）
     sitl_record_file: str = ""
 
+    # 真机孪生数据流：把 twin 日志按 1:1 时间轴广播到 WebSocket
+    twin_enabled: bool = True
+    # 真机日志目录：扫描其中所有非空 *.jsonl，默认接入 F:\jianmo\runs
+    twin_log_dir: str = r"F:\jianmo\runs"
+    # 指定单份日志时优先级最高；为空则按目录扫描
+    twin_log_file: str = ""
+    # 回放倍速：1.0 为原速，调小可放慢观察
+    twin_stream_speed: float = 1.0
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

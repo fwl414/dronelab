@@ -8,6 +8,8 @@ const resetStore = () =>
     xp: 0,
     playerLevel: 1,
     discoveredPartIds: [],
+    mentorOpen: false,
+    mentorPrefill: null,
   });
 
 describe('XP 与等级', () => {
@@ -38,6 +40,34 @@ describe('XP 与等级', () => {
       xp: 250,
       playerLevel: 3,
     });
+  });
+});
+
+describe('AI 导师入口', () => {
+  beforeEach(resetStore);
+
+  it('带问题打开导师时同时设置预填内容', () => {
+    useAppStore.getState().openMentorWithQuestion('  讲解 PX4 的 SITL 仿真  ');
+
+    expect(useAppStore.getState()).toMatchObject({
+      mentorOpen: true,
+      mentorPrefill: '讲解 PX4 的 SITL 仿真',
+    });
+  });
+
+  it('空问题只打开导师，不写入预填内容', () => {
+    useAppStore.getState().openMentorWithQuestion('   ');
+
+    expect(useAppStore.getState().mentorOpen).toBe(true);
+    expect(useAppStore.getState().mentorPrefill).toBeNull();
+  });
+
+  it('导师读取后清空预填内容，避免重复填入', () => {
+    useAppStore.getState().openMentorWithQuestion('问题');
+    useAppStore.getState().clearMentorPrefill();
+
+    expect(useAppStore.getState().mentorPrefill).toBeNull();
+    expect(useAppStore.getState().mentorOpen).toBe(true);
   });
 });
 

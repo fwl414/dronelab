@@ -1,0 +1,46 @@
+# DFSILS 一键容器部署：前端静态站 + 后端 API + SQLite 数据卷
+services:
+  api:
+    build: ./backend
+    image: dfsils-api:latest
+    ports:
+      - "8000:8000"
+      # 容器内监听 0.0.0.0，宿主机 SITL 才能把 MAVLink 发进来
+      - "14560:14560/udp"
+    environment:
+      APP_ENV: docker
+      DATABASE_URL: sqlite:////data/dfsils.db
+      AUTO_CREATE_TABLES: "false"
+      CORS_ORIGINS: http://127.0.0.1:5173,http://localhost:5173
+      AUTH_SECRET: ${AUTH_SECRET:-dfsils-dev-secret-change-me}
+      SITL_ENABLED: "true"
+      SITL_BIND_HOST: 0.0.0.0
+      SITL_BIND_PORT: "14560"
+    volumes:
+      - dfsils-data:/data
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).status == 200 else 1)",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  web:
+    build:
+      context: ./dfsils-web
+      args:
+        VITE_API_BASE: ${VITE_API_BASE:-http://127.0.0.1:8000}
+    ports:
+      - "5173:80"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  dfsils-data:

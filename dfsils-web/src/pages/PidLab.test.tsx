@@ -1,4 +1,5 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   fetchPidLab,
@@ -119,7 +120,12 @@ beforeEach(() => {
   });
 });
 
-const renderPage = () => render(<PidLab />);
+const renderPage = (url = '/pidlab') =>
+  render(
+    <MemoryRouter initialEntries={[url]}>
+      <PidLab />
+    </MemoryRouter>,
+  );
 
 describe('PID 调参台', () => {
   it('加载调参对象并默认展开第一个场景，初始滑杆值来自后端', async () => {
@@ -155,6 +161,7 @@ describe('PID 调参台', () => {
         'pid_attitude',
         { kp: 0.7, ki: 0, kd: 0.05 },
         'u_test',
+        null,
       ),
     );
 
@@ -224,6 +231,55 @@ describe('PID 调参台', () => {
     expect(screen.getByText(/目标线：2\.00 m/)).toBeInTheDocument();
   });
 
+  it('注入扰动后一并提交，并可切换到实时滚动与控制量图', async () => {
+    vi.mocked(simulatePid).mockResolvedValueOnce(passedResult());
+
+    renderPage();
+    await waitFor(() => expect(fetchPidLab).toHaveBeenCalled());
+    await screen.findByLabelText('Kp');
+
+    fireEvent.change(screen.getByLabelText('扰动时刻'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('扰动强度'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: '运行仿真' }));
+
+    await waitFor(() =>
+      expect(simulatePid).toHaveBeenCalledWith(
+        'pid_attitude',
+        { kp: 0.25, ki: 0, kd: 0.05 },
+        'u_test',
+        { time: 2, magnitude: 1 },
+      ),
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '实时滚动' }));
+
+    expect(
+      await screen.findByRole('img', { name: '实时滚动响应曲线' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: '控制量与饱和区间' })).toBeInTheDocument();
+    expect(screen.getByText(/饱和采样/)).toBeInTheDocument();
+  });
+
+  it('修改扰动滑杆但未重新运行时，旧曲线的扰动标注保持不变', async () => {
+    vi.mocked(simulatePid).mockResolvedValueOnce(passedResult());
+
+    renderPage();
+    await waitFor(() => expect(fetchPidLab).toHaveBeenCalled());
+    await screen.findByLabelText('Kp');
+
+    fireEvent.change(screen.getByLabelText('扰动时刻'), { target: { value: '2' } });
+    fireEvent.change(screen.getByLabelText('扰动强度'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: '运行仿真' }));
+    expect((await screen.findAllByText('扰动 2.0s')).length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText('扰动时刻'), { target: { value: '5' } });
+    expect(screen.queryByText('扰动 5.0s')).not.toBeInTheDocument();
+    expect(screen.getAllByText('扰动 2.0s').length).toBeGreaterThan(0);
+
+    fireEvent.change(screen.getByLabelText('扰动强度'), { target: { value: '0' } });
+    expect(screen.getAllByText('扰动 2.0s').length).toBeGreaterThan(0);
+  });
+
   it('场景加载失败时给出后端提示', async () => {
     vi.mocked(fetchPidLab).mockRejectedValueOnce(new Error('boom'));
 
@@ -231,6 +287,28 @@ describe('PID 调参台', () => {
 
     expect(
       await screen.findByText('调参场景加载失败，请确认后端已启动。'),
+    ).toBeInTheDocument();
+  });
+});
+
+describe('PID 深链与返回 3D 实验室', () => {
+  it('按 scenario 选中姿态角环，并显示返回实验室入口', async () => {
+    renderPage('/pidlab?scenario=pid_attitude&from=lab');
+
+    expect(
+      await screen.findByRole('heading', { name: '姿态角环：让机身稳稳转到 1.0 rad' }),
+    ).toBeInTheDocument();
+    const back = screen.getByRole('link', { name: /返回 3D 实验室/ });
+    expect(back).toHaveAttribute('href', '/lab');
+    expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  });
+
+  it('无效场景 ID 给出提示并落到可用场景', async () => {
+    renderPage('/pidlab?scenario=pid_nope');
+
+    expect(await screen.findByRole('status')).toHaveTextContent('没有找到场景「pid_nope」');
+    expect(
+      await screen.findByRole('heading', { name: '姿态角环：让机身稳稳转到 1.0 rad' }),
     ).toBeInTheDocument();
   });
 });

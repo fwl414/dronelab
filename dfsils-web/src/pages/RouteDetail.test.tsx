@@ -55,11 +55,40 @@ describe('关卡导航', () => {
 
     expect(screen.getAllByText('硬件装配路线')).toHaveLength(2);
     expect(screen.getByText(/2 个关卡/)).toBeInTheDocument();
-    expect(screen.getByText(/来自 GET \/api\/knowledge/)).toBeInTheDocument();
+    expect(screen.getByText(/内容已同步/)).toBeInTheDocument();
 
     const titles = screen.getAllByRole('button').map((button) => button.textContent ?? '');
     expect(titles[0]).toContain('飞控（CUAV / Pixhawk）');
     expect(titles[1]).toContain('无刷电机');
+  });
+
+  it('采集页与排查节点不计入学习关卡', () => {
+    useAppStore.setState({
+      knowledgeNodes: [
+        ...nodes,
+        {
+          id: 'kn_p_abc',
+          nodeKey: 'abc123',
+          title: 'See Also',
+          category: 'HARDWARE',
+          difficulty: 1,
+          content: '采集页正文',
+        },
+        {
+          id: 'cause_demo',
+          title: '原因：示例',
+          category: 'HARDWARE',
+          difficulty: 1,
+          content: '排查节点正文',
+        },
+      ],
+    });
+
+    renderAt('/route/hardware');
+
+    expect(screen.getByText(/2 个关卡/)).toBeInTheDocument();
+    expect(screen.queryByText('See Also')).not.toBeInTheDocument();
+    expect(screen.getByText(/另有 1 个排查节点/)).toBeInTheDocument();
   });
 
   it('点击关卡把知识点交给详情抽屉', () => {
@@ -123,5 +152,42 @@ describe('关卡导航', () => {
     expect(lockedButton).toBeDisabled();
     fireEvent.click(lockedButton);
     expect(useAppStore.getState().activePartId).toBeNull();
+  });
+
+  it('无题节点标为阅读章节，且不阻塞后续关卡', () => {
+    useAppStore.setState({
+      progressNodes: [
+        {
+          nodeId: 'hardware/flight-controller/cuav-pixhawk',
+          title: '飞控（CUAV / Pixhawk）',
+          category: 'HARDWARE',
+          difficulty: 1,
+          unlocked: true,
+          completed: false,
+          quizTotal: 0,
+          quizCorrect: 0,
+          weak: false,
+        },
+        {
+          nodeId: 'hardware/motor/brushless',
+          title: '无刷电机',
+          category: 'HARDWARE',
+          difficulty: 3,
+          unlocked: true,
+          completed: false,
+          quizTotal: 2,
+          quizCorrect: 0,
+          weak: false,
+        },
+      ],
+    });
+    renderAt('/route/hardware');
+
+    expect(screen.getByText('阅读章节')).toBeInTheDocument();
+    // 通关统计只算练习关卡，阅读章节单独计数
+    expect(screen.getByText(/已通关 0\/1 个练习关卡/)).toBeInTheDocument();
+    expect(screen.getByText(/1 个阅读章节/)).toBeInTheDocument();
+    // 阅读节点没有锁住下一关
+    expect(screen.getByRole('button', { name: /无刷电机/ })).not.toBeDisabled();
   });
 });

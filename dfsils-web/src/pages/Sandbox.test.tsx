@@ -48,9 +48,15 @@ beforeEach(() => {
   });
 });
 
+/** 页面默认进入自由接线，闯关相关的断言先切到「闯关任务」 */
+const renderPractice = () => {
+  render(<Sandbox />);
+  fireEvent.click(screen.getByRole('button', { name: '闯关任务' }));
+};
+
 describe('接线沙盘', () => {
   it('加载任务并展示两侧引脚与提示', async () => {
-    render(<Sandbox />);
+    renderPractice();
 
     await waitFor(() => expect(fetchWiringTasks).toHaveBeenCalledWith('u_test'));
     await screen.findByText('TELEM2 ↔ FT232RL 串口转接');
@@ -68,7 +74,7 @@ describe('接线沙盘', () => {
       { ...task, connectedPairs: [['telem2_tx', 'ftdi_rx']] },
     ]);
 
-    render(<Sandbox />);
+    renderPractice();
     await waitFor(() => expect(screen.getByText('已接对 1 / 3')).toBeInTheDocument());
 
     expect(screen.getByRole('button', { name: /Pin2 · TX/ })).toHaveStyle({
@@ -95,7 +101,7 @@ describe('接线沙盘', () => {
       totalPairs: 3,
     });
 
-    render(<Sandbox />);
+    renderPractice();
     await waitFor(() => expect(fetchWiringTasks).toHaveBeenCalled());
 
     fireEvent.click(await screen.findByRole('button', { name: /Pin2 · TX/ }));
@@ -128,7 +134,7 @@ describe('接线沙盘', () => {
       totalPairs: 3,
     });
 
-    render(<Sandbox />);
+    renderPractice();
     await waitFor(() => expect(fetchWiringTasks).toHaveBeenCalled());
 
     fireEvent.click(await screen.findByRole('button', { name: /Pin1 · 5V/ }));
@@ -152,7 +158,7 @@ describe('接线沙盘', () => {
       },
     ]);
 
-    render(<Sandbox />);
+    renderPractice();
     await waitFor(() => expect(screen.getByText('已接对 3 / 3')).toBeInTheDocument());
 
     expect(screen.getByRole('button', { name: /Pin2 · TX/ })).toBeDisabled();

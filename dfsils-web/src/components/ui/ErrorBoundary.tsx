@@ -1,5 +1,6 @@
 import { AlertTriangle, RotateCcw } from 'lucide-react';
 import { Component, type ErrorInfo, type ReactNode } from 'react';
+import { useLocation } from 'react-router-dom';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -16,9 +17,12 @@ interface ErrorBoundaryState {
 export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   state: ErrorBoundaryState = { error: null };
 
+  static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    return { error };
+  }
+
   componentDidCatch(error: Error, info: ErrorInfo): void {
     console.error('页面渲染失败', error, info.componentStack);
-    this.setState({ error });
   }
 
   private reload = (): void => {
@@ -54,4 +58,10 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
       </div>
     );
   }
+}
+
+/** 每次导航重建错误边界，避免旧页面的错误阻塞新页面。 */
+export function RouteErrorBoundary({ children }: ErrorBoundaryProps) {
+  const { key } = useLocation();
+  return <ErrorBoundary key={key}>{children}</ErrorBoundary>;
 }

@@ -9,6 +9,8 @@ class EntryCreate(BaseModel):
 
     title: str = Field(min_length=4, max_length=120)
     category: str = Field(default="GENERAL", min_length=2, max_length=32)
+    # 可选：绑定知识库节点，作答后可回链到对应知识点
+    node_key: str | None = Field(default=None, max_length=120)
     difficulty: int = Field(default=1, ge=1, le=5)
     question: str = Field(min_length=4, max_length=500)
     options: list[str] = Field(min_length=2, max_length=6)
@@ -40,6 +42,7 @@ class EntryOut(BaseModel):
     author_name: str
     title: str
     category: str
+    node_key: str | None = None
     difficulty: int
     question: str
     options: list[str]

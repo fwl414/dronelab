@@ -15,6 +15,8 @@ export interface WorkshopDraft {
   options: string[];
   correctIndex: number;
   explanation: string;
+  /** 可选：关联的知识库节点 key，便于把自制题挂到课程内容上 */
+  nodeKey?: string | null;
   updatedAt: string;
 }
 
@@ -33,6 +35,7 @@ export function newDraft(): WorkshopDraft {
     options: ['', '', '', ''],
     correctIndex: 0,
     explanation: '',
+    nodeKey: null,
     updatedAt: nowIso(),
   };
 }
@@ -77,6 +80,7 @@ const normalizeDraft = (raw: unknown): WorkshopDraft | null => {
     options: options.slice(0, 4),
     correctIndex: Math.min(Math.max(correctIndex, 0), 3),
     explanation: typeof item.explanation === 'string' ? item.explanation : '',
+    nodeKey: typeof item.nodeKey === 'string' && item.nodeKey.trim() ? item.nodeKey.trim() : null,
     updatedAt: typeof item.updatedAt === 'string' ? item.updatedAt : nowIso(),
   };
 };

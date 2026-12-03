@@ -4,6 +4,7 @@ import { apiFetch } from './http';
 
 interface ApiKnowledgeNode {
   id: string;
+  node_key?: string | null;
   title: string;
   category: NodeCategory;
   difficulty: number;
@@ -11,23 +12,14 @@ interface ApiKnowledgeNode {
   video_url: string | null;
 }
 
-/** 后端返回 Markdown，抽屉目前按纯文本渲染，这里去掉最影响可读性的标记 */
-const toPlainText = (markdown: string): string =>
-  markdown
-    .replace(/^\|[\s:|-]+\|$/gm, '')
-    .replace(/\|/g, ' ')
-    .replace(/\*\*/g, '')
-    .replace(/`/g, '')
-    .replace(/[ \t]+\n/g, '\n')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
-
+/** 后端正文是 Markdown，交给 MarkdownLite 渲染，这里只做字段映射 */
 const toKnowledgeNode = (node: ApiKnowledgeNode): KnowledgeNode => ({
   id: node.id,
+  nodeKey: node.node_key ?? undefined,
   title: node.title,
   category: node.category,
   difficulty: node.difficulty,
-  content: toPlainText(node.content_markdown),
+  content: node.content_markdown,
   videoUrl: node.video_url ?? undefined,
 });
 
@@ -149,6 +141,8 @@ export interface KnowledgeLinks {
   symptoms: KnowledgeLinkedNode[];
   causes: KnowledgeLinkedNode[];
   actions: KnowledgeLinkedNode[];
+  /** 原理类知识点：只做「相关」，不参与现象 / 原因 / 处置 的角色判定 */
+  related: KnowledgeLinkedNode[];
 }
 
 interface ApiKnowledgeLinkedNode {
@@ -165,6 +159,7 @@ interface ApiKnowledgeLinks {
   symptoms: ApiKnowledgeLinkedNode[];
   causes: ApiKnowledgeLinkedNode[];
   actions: ApiKnowledgeLinkedNode[];
+  related: ApiKnowledgeLinkedNode[];
 }
 
 const toLinkedNode = (item: ApiKnowledgeLinkedNode): KnowledgeLinkedNode => ({
@@ -189,5 +184,43 @@ export async function fetchKnowledgeLinks(nodeId: string): Promise<KnowledgeLink
     symptoms: data.symptoms.map(toLinkedNode),
     causes: data.causes.map(toLinkedNode),
     actions: data.actions.map(toLinkedNode),
+    related: data.related.map(toLinkedNode),
   };
+}
+
+/* ------------------------------ 排查链总览 ------------------------------ */
+
+export interface KnowledgeChainNode {
+  id: string;
+  title: string;
+  category: NodeCategory;
+  difficulty: number;
+}
+
+export interface KnowledgeChainCause extends KnowledgeChainNode {
+  actions: KnowledgeChainNode[];
+}
+
+export interface KnowledgeChain {
+  id: string;
+  symptom: KnowledgeChainNode;
+  causes: KnowledgeChainCause[];
+}
+
+interface ApiKnowledgeChains {
+  total: number;
+  chains: {
+    id: string;
+    symptom: KnowledgeChainNode;
+    causes: KnowledgeChainCause[];
+  }[];
+}
+
+export async function fetchKnowledgeChains(): Promise<KnowledgeChain[]> {
+  const response = await apiFetch(`${API_BASE}/api/knowledge/link-chains`);
+  if (!response.ok) {
+    throw new Error(`GET /api/knowledge/link-chains failed: ${response.status}`);
+  }
+  const data = (await response.json()) as ApiKnowledgeChains;
+  return data.chains;
 }

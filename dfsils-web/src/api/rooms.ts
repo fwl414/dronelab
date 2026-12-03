@@ -51,6 +51,15 @@ export interface RoomQuestion {
   source: string;
 }
 
+export interface RoomAnswerResult {
+  index: number;
+  selectedIndex: number;
+  answerIndex: number;
+  correct: boolean;
+  gain: number;
+  score: number;
+}
+
 export type RoomMessage =
   | { type: 'state'; room: RoomSnapshot }
   | {
@@ -60,16 +69,10 @@ export type RoomMessage =
       seconds: number;
       remainingMs: number;
       question: RoomQuestion;
+      /** 重连时恢复本人对当前题的作答反馈 */
+      yourAnswer?: RoomAnswerResult;
     }
-  | {
-      type: 'answer_result';
-      index: number;
-      selectedIndex: number;
-      answerIndex: number;
-      correct: boolean;
-      gain: number;
-      score: number;
-    }
+  | ({ type: 'answer_result' } & RoomAnswerResult)
   | { type: 'finished'; room: RoomSnapshot; ranking: RoomRankingRow[] }
   | { type: 'error'; detail: string }
   | { type: 'pong' }
@@ -169,7 +172,8 @@ export const parseRoomMessage = (raw: string): RoomMessage => {
   switch (type) {
     case 'state':
       return { type: 'state', room: parseRoomSnapshot(data.room) };
-    case 'question':
+    case 'question': {
+      const answer = data.your_answer as Record<string, unknown> | undefined;
       return {
         type: 'question',
         index: asNumber(data.index),
@@ -177,7 +181,20 @@ export const parseRoomMessage = (raw: string): RoomMessage => {
         seconds: asNumber(data.seconds),
         remainingMs: asNumber(data.remaining_ms),
         question: parseQuestion(data.question),
+        ...(answer
+          ? {
+              yourAnswer: {
+                index: asNumber(answer.index),
+                selectedIndex: asNumber(answer.selected_index),
+                answerIndex: asNumber(answer.answer_index),
+                correct: answer.correct === true,
+                gain: asNumber(answer.gain),
+                score: asNumber(answer.score),
+              },
+            }
+          : {}),
       };
+    }
     case 'answer_result':
       return {
         type: 'answer_result',
