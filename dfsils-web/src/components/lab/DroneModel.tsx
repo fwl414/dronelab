@@ -29,7 +29,8 @@ export type PartId =
   | 'esc_01'
   | 'pm_01'
   | 'rx_01'
-  | 'vtx_01';
+  | 'vtx_01'
+  | 'gimbal_01';
 
 /** 机架拆成子项后，同一张详情卡里可以按子项对位 */
 export type FrameSubPart = 'fasteners' | 'topPlate' | 'arms' | 'bottomPlate';
@@ -202,6 +203,8 @@ export const EXPLODE_OFFSETS: Partial<Record<PartId, [number, number, number]>> 
   // 第 11 层：电池仓下沉，电池沿仓口向前抽出
   bay_01: [0, -0.36, 0],
   battery_01: [0, -0.58, 0.45],
+  // 第 10 层：云台随下中心板一起下沉
+  gimbal_01: [0, -0.34, 0.3],
   // 第 12 层：起落架沉到最低
   landing_01: [0, -0.82, 0],
 };
@@ -1331,6 +1334,35 @@ function VideoTransmitter() {
   );
 }
 
+/** 云台相机：机腹前下挂的三轴小云台，镜头朝前 */
+function GimbalCamera() {
+  return (
+    <group position={[0, -0.16, 0.5]}>
+      {/* 减震板：云台与机腹之间的一层橡胶 */}
+      <RoundedBox args={[0.16, 0.02, 0.16]} radius={0.005} smoothness={2} material={MATERIALS.cnc} castShadow />
+      {/* 航向轴电机 */}
+      <mesh position={[0, -0.05, 0]} material={MATERIALS.alloy}>
+        <cylinderGeometry args={[0.045, 0.045, 0.05, 18]} />
+      </mesh>
+      {/* 横滚臂：从航向轴伸向相机 */}
+      <mesh position={[0.065, -0.1, 0]} rotation={[0, 0, Math.PI / 2]} material={MATERIALS.cnc}>
+        <cylinderGeometry args={[0.012, 0.012, 0.1, 12]} />
+      </mesh>
+      {/* 相机机身 */}
+      <group position={[0, -0.14, 0]}>
+        <RoundedBox args={[0.11, 0.08, 0.1]} radius={0.008} smoothness={2} material={MATERIALS.dark} castShadow />
+        {/* 镜头筒与镜片 */}
+        <mesh position={[0, 0, 0.06]} rotation={[Math.PI / 2, 0, 0]} material={MATERIALS.alloy}>
+          <cylinderGeometry args={[0.03, 0.032, 0.03, 20]} />
+        </mesh>
+        <mesh position={[0, 0, 0.076]} material={MATERIALS.glass}>
+          <sphereGeometry args={[0.024, 16, 12]} />
+        </mesh>
+      </group>
+    </group>
+  );
+}
+
 /** GPS：碳管长桅杆 + 浅灰圆盘天线，架在机身一侧，作为第三个教学锚点 */
 function Gps({
   highlighted,
@@ -1399,6 +1431,7 @@ const HOTSPOTS: { id: PartId; position: [number, number, number]; color: string 
   { id: 'pm_01', position: [-0.24, 0.475, 0.06], color: '#22d3ee' },
   { id: 'rx_01', position: [0, 0.5, -0.28], color: '#e879f9' },
   { id: 'vtx_01', position: [0.24, 0.13, -0.27], color: '#38bdf8' },
+  { id: 'gimbal_01', position: [0, -0.16, 0.5], color: '#60a5fa' },
 ];
 
 /** 模型根组的装配变换：相机聚焦要按同一套位置/缩放换算锚点世界坐标 */
@@ -1693,6 +1726,15 @@ export function DroneModel({
         <ExplodeGroup layer={9} progress={progress} offset={EXPLODE_OFFSETS.vtx_01!}>
           <SelectableGroup id="vtx_01" onSelect={onSelect} onHover={onHover}>
             <VideoTransmitter />
+          </SelectableGroup>
+        </ExplodeGroup>
+      )}
+
+      {/* 云台相机：机腹前方下挂，随下中心板一起拆开 */}
+      {show('gimbal_01') && (
+        <ExplodeGroup layer={10} progress={progress} offset={EXPLODE_OFFSETS.gimbal_01!}>
+          <SelectableGroup id="gimbal_01" onSelect={onSelect} onHover={onHover}>
+            <GimbalCamera />
           </SelectableGroup>
         </ExplodeGroup>
       )}

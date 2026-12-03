@@ -293,6 +293,21 @@ export const LAB_PARTS: LabPart[] = [
     ],
     note: '把机载画面实时传回地面，和数传分工：一个传视频，一个传数据。',
   },
+  {
+    id: 'gimbal_01',
+    index: 18,
+    name: '云台相机',
+    nameEn: 'Gimbal Camera',
+    group: '链路系统',
+    count: '×1',
+    specs: [
+      ['控制轴', '三轴 · 航向 / 横滚 / 俯仰'],
+      ['俯仰行程', '± 45°'],
+      ['重量', '≈ 118 g'],
+      ['挂载', '机腹减震板'],
+    ],
+    note: '三个无刷电机反向抵消机体姿态，相机在空中保持指向不变。',
+  },
 ];
 
 export const PART_TOTAL = LAB_PARTS.length;

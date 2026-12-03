@@ -3,13 +3,20 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { createPortal } from 'react-dom';
 import { MODEL } from '../../data/labSpecs';
 import {
+  ARM_LENGTH_MM,
   COMMUTATION,
   COMMUTATION_SLOW_MS,
   COMMUTATION_SLOW_STEP,
   COMPASS_INTERFERENCE_DEG,
   COMPASS_TRACK_OFFSET_DEG,
   CRAFT_MASS_KG,
+  GIMBAL_FOLLOW_GAIN,
+  GIMBAL_LIMIT_DEG,
   LIFT_SAMPLE_RPMS,
+  LINK_ANTENNA_DBI,
+  LINK_FREQ_MHZ,
+  LINK_RX_SENSITIVITY_DBM,
+  LINK_TX_DBM,
   MAG_DECLINATION_DEG,
   MIX_LIMIT_PCT,
   PACK_CELLS,
@@ -19,17 +26,24 @@ import {
   PRINCIPLES,
   PWM_FRAME_HZ,
   SATELLITES,
+  armBendingHz,
   attitudeError,
   averagePhaseVoltage,
+  bladePassHz,
   cRating,
   commutationIndex,
   compassReading,
   enduranceMinutes,
   fixQuality,
+  freeSpaceLossDb,
+  gimbalApplied,
+  gimbalResidual,
   groundTrack,
   hoverGramsPerRotor,
   hoverRpm,
   liftPerRotorGrams,
+  linkMarginDb,
+  linkQuality,
   mixerCorrection,
   packAlert,
   packVoltageUnderLoad,
@@ -39,7 +53,9 @@ import {
   pidSteadyOffset,
   pidTau,
   pulseWidthUs,
+  resonanceRatio,
   rpmFromDuty,
+  rxLevelDbm,
   totalLiftKg,
   trueHeading,
   type Phase,
@@ -98,6 +114,22 @@ const SECTION_LEGENDS: Record<string, { text: string; color?: string; dashed?: b
     { text: 'Y 轴', color: '#059669' },
     { text: 'Z 轴', color: '#2563eb' },
     { text: 'IMU', color: '#0f766e' },
+  ],
+  link: [
+    { text: '图传模块', color: '#2563eb' },
+    { text: '天线', color: '#475569' },
+    { text: '极化方向', color: '#dc2626' },
+  ],
+  gimbal: [
+    { text: '航向轴', color: '#2563eb' },
+    { text: '横滚轴', color: '#059669' },
+    { text: '俯仰轴', color: '#d97706' },
+    { text: '相机', color: '#0f172a' },
+  ],
+  frame: [
+    { text: '碳板', color: '#2a3644' },
+    { text: '碳管机臂', color: '#3c4e62' },
+    { text: '电机座', color: '#98a4b4' },
   ],
 };
 
@@ -310,6 +342,94 @@ function SectionDiagram({ id, large = false }: { id: string; large?: boolean }) 
         </text>
         <text x="152" y="40" {...label} fill="#94a3b8">
           陀螺 + 加速度计
+        </text>
+      </svg>
+    );
+  }
+
+  if (id === 'link') {
+    return (
+      <svg viewBox="0 0 260 120" className={svgClass} role="img" aria-label="图传模块与天线极化示意">
+        <rect x="34" y="54" width="62" height="26" rx="4" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.2" />
+        <text x="44" y="71" {...label} fill="#1d4ed8">
+          5.8G 图传
+        </text>
+        <line x1="96" y1="67" x2="126" y2="67" stroke={ink} strokeWidth="1.2" />
+        {/* 机载天线：鞭状向下 */}
+        <line x1="126" y1="67" x2="126" y2="26" stroke="#475569" strokeWidth="2" />
+        <text x="112" y="20" {...label}>
+          机载天线
+        </text>
+        {/* 极化方向：与地面天线同向 */}
+        <line x1="126" y1="34" x2="126" y2="58" stroke="#dc2626" strokeWidth="1.2" strokeDasharray="3 2" />
+        <text x="132" y="48" {...label} fill="#dc2626">
+          垂直极化
+        </text>
+        {/* 地面天线 */}
+        <line x1="176" y1="96" x2="176" y2="42" stroke="#475569" strokeWidth="2" />
+        <path d="M176,42 L188,30 M176,42 L164,30" fill="none" stroke="#475569" strokeWidth="1.4" />
+        <text x="186" y="102" {...label}>
+          地面天线
+        </text>
+        <line x1="126" y1="26" x2="176" y2="34" stroke="#94a3b8" strokeDasharray="4 3" strokeWidth="1.1" />
+        <text x="130" y="14" {...label} fill="#94a3b8">
+          视距链路
+        </text>
+        <text x="34" y="96" {...label}>
+          极化对齐才不丢一半功率
+        </text>
+      </svg>
+    );
+  }
+
+  if (id === 'gimbal') {
+    return (
+      <svg viewBox="0 0 260 120" className={svgClass} role="img" aria-label="三轴云台结构示意">
+        <ellipse cx="130" cy="60" rx="52" ry="44" fill="none" stroke="#2563eb" strokeWidth="1.2" />
+        <text x="182" y="42" {...label} fill="#2563eb">
+          航向
+        </text>
+        <circle cx="130" cy="60" r="36" fill="none" stroke="#059669" strokeWidth="1.2" />
+        <text x="96" y="20" {...label} fill="#059669">
+          横滚
+        </text>
+        <ellipse cx="130" cy="60" rx="20" ry="36" fill="none" stroke="#d97706" strokeWidth="1.2" />
+        <text x="146" y="108" {...label} fill="#d97706">
+          俯仰
+        </text>
+        <rect x="114" y="48" width="32" height="24" rx="3" fill="#0f172a" />
+        <circle cx="130" cy="60" r="8" fill="#1e293b" stroke="#64748b" strokeWidth="1" />
+        <circle cx="130" cy="60" r="3.5" fill="#38bdf8" />
+        <text x="60" y="112" {...label}>
+          相机吊在最内一圈
+        </text>
+      </svg>
+    );
+  }
+
+  if (id === 'frame') {
+    return (
+      <svg viewBox="0 0 260 120" className={svgClass} role="img" aria-label="机架碳板与碳管机臂示意">
+        <rect x="102" y="44" width="56" height="32" rx="4" fill="#2a3644" stroke="#1e293b" strokeWidth="1.2" />
+        <text x="112" y="64" {...label} fill="#e2e8f0">
+          中心板
+        </text>
+        {[
+          [102, 44, 34, 22],
+          [158, 44, 226, 22],
+          [102, 76, 34, 98],
+          [158, 76, 226, 98],
+        ].map(([x1, y1, x2, y2], index) => (
+          <g key={index}>
+            <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#3c4e62" strokeWidth="6" strokeLinecap="round" />
+            <circle cx={x2} cy={y2} r="7" fill="#98a4b4" stroke="#64748b" strokeWidth="1" />
+          </g>
+        ))}
+        <text x="204" y="16" {...label}>
+          φ25 碳管
+        </text>
+        <text x="206" y="112" {...label}>
+          电机座
         </text>
       </svg>
     );
@@ -655,6 +775,113 @@ function PowerDistributionDiagram({ large }: { large?: boolean }) {
 }
 
 /** 姿态响应：从初始滚转角收敛，标出目标线、5% 误差带与稳态偏差 */
+/** 链路余量曲线：横轴距离、纵轴余量，标出 10 dB / 3 dB 两条门槛线 */
+function LinkBudgetChart({ distance, large }: { distance: number; large?: boolean }) {
+  const w = CHART_W;
+  const h = CHART_H;
+  const pad = 6;
+  const maxM = 3000;
+  const maxDb = 60;
+  const x = (m: number) => pad + (Math.min(m, maxM) / maxM) * (w - pad * 2);
+  const y = (db: number) =>
+    h - pad - (Math.max(0, Math.min(maxDb, db)) / maxDb) * (h - pad * 2);
+  const points: string[] = [];
+  for (let m = 10; m <= maxM; m += 20) {
+    points.push(`${x(m).toFixed(1)},${y(linkMarginDb(m)).toFixed(1)}`);
+  }
+  const margin = linkMarginDb(distance);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={chartClass(large)} role="img" aria-label="链路余量随距离变化">
+      <rect x={pad} y={pad} width={w - pad * 2} height={h - pad * 2} fill="#f8fafc" stroke="#e2e8f0" />
+      <line x1={pad} y1={y(10)} x2={w - pad} y2={y(10)} stroke="#059669" strokeDasharray="3 2" strokeWidth="0.8" />
+      <line x1={pad} y1={y(3)} x2={w - pad} y2={y(3)} stroke="#dc2626" strokeDasharray="3 2" strokeWidth="0.8" />
+      <text x={w - pad - 2} y={y(10) - 2} textAnchor="end" fontSize="7" fill="#059669">
+        10 dB 稳定线
+      </text>
+      <text x={w - pad - 2} y={y(3) + 8} textAnchor="end" fontSize="7" fill="#dc2626">
+        3 dB 临界线
+      </text>
+      <polyline points={points.join(' ')} fill="none" stroke="#2563eb" strokeWidth="1.4" />
+      <circle cx={x(distance)} cy={y(margin)} r="2.6" fill="#1d4ed8" />
+      <text
+        x={Math.min(x(distance) + 4, w - 62)}
+        y={Math.max(y(margin) - 5, 12)}
+        fontSize="7"
+        fill="#1e293b"
+      >
+        {`${Math.round(distance)} m · ${margin.toFixed(1)} dB`}
+      </text>
+    </svg>
+  );
+}
+
+/** 云台示意：外层机体随姿态倾斜，内层画面保持水平，只留一点残差 */
+function GimbalChart({ bodyDeg, large }: { bodyDeg: number; large?: boolean }) {
+  const residual = gimbalResidual(bodyDeg);
+  return (
+    <svg viewBox="0 0 300 96" className={chartClass(large)} role="img" aria-label="机体倾斜与画面残余对比">
+      <rect x="6" y="6" width="288" height="84" rx="6" fill="#f8fafc" stroke="#e2e8f0" />
+      <g transform={`rotate(${bodyDeg} 150 48)`}>
+        <rect
+          x="56"
+          y="18"
+          width="188"
+          height="60"
+          rx="10"
+          fill="none"
+          stroke="#d97706"
+          strokeWidth="1.4"
+          strokeDasharray="5 3"
+        />
+        <text x="150" y="14" textAnchor="middle" fontSize="8" fill="#b45309">
+          {`机体 ${bodyDeg > 0 ? '+' : ''}${bodyDeg.toFixed(0)}°`}
+        </text>
+      </g>
+      <g transform={`rotate(${residual} 150 48)`}>
+        <rect x="88" y="30" width="124" height="36" rx="4" fill="#eff6ff" stroke="#2563eb" strokeWidth="1.4" />
+        <line x1="94" y1="48" x2="206" y2="48" stroke="#2563eb" strokeWidth="0.8" strokeDasharray="3 2" />
+        <text x="150" y="45" textAnchor="middle" fontSize="8" fill="#1d4ed8">
+          {`画面 · 残余 ${Math.abs(residual).toFixed(1)}°`}
+        </text>
+      </g>
+    </svg>
+  );
+}
+
+/** 机臂刚度：横轴臂长、纵轴一阶弯曲频率，叠加桨叶通过频率作对照 */
+function FrameStiffnessChart({ armLength, large }: { armLength: number; large?: boolean }) {
+  const w = CHART_W;
+  const h = CHART_H;
+  const pad = 6;
+  const minL = 240;
+  const maxL = 360;
+  const maxHz = 180;
+  const x = (mm: number) =>
+    pad + ((Math.min(Math.max(mm, minL), maxL) - minL) / (maxL - minL)) * (w - pad * 2);
+  const y = (hz: number) =>
+    h - pad - (Math.max(0, Math.min(maxHz, hz)) / maxHz) * (h - pad * 2);
+  const points: string[] = [];
+  for (let mm = minL; mm <= maxL; mm += 4) {
+    points.push(`${x(mm).toFixed(1)},${y(armBendingHz(mm)).toFixed(1)}`);
+  }
+  const blade = bladePassHz(hoverRpm());
+  const current = armBendingHz(armLength);
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className={chartClass(large)} role="img" aria-label="机臂一阶弯曲频率随臂长变化">
+      <rect x={pad} y={pad} width={w - pad * 2} height={h - pad * 2} fill="#f8fafc" stroke="#e2e8f0" />
+      <line x1={pad} y1={y(blade)} x2={w - pad} y2={y(blade)} stroke="#dc2626" strokeDasharray="3 2" strokeWidth="0.8" />
+      <text x={pad + 2} y={y(blade) - 2} fontSize="7" fill="#dc2626">
+        {`桨叶通过频率 ${blade.toFixed(0)} Hz`}
+      </text>
+      <polyline points={points.join(' ')} fill="none" stroke="#2563eb" strokeWidth="1.4" />
+      <circle cx={x(armLength)} cy={y(current)} r="2.6" fill="#1d4ed8" />
+      <text x={Math.min(x(armLength) + 4, w - 78)} y={Math.max(y(current) - 5, 12)} fontSize="7" fill="#1e293b">
+        {`${armLength} mm · ${current.toFixed(0)} Hz`}
+      </text>
+    </svg>
+  );
+}
+
 function PidResponseChart({
   preset,
   initialDeg,
@@ -1711,6 +1938,194 @@ function ViewBody({
     );
   }
 
+  if (id === 'link' && viewId === 'budget') {
+    const margin = linkMarginDb(value);
+    const quality = linkQuality(value);
+    const tone =
+      quality.level === 'lost'
+        ? 'border-rose-300 bg-rose-50 text-rose-700'
+        : quality.level === 'weak'
+          ? 'border-amber-300 bg-amber-50 text-amber-700'
+          : 'border-emerald-300 bg-emerald-50 text-emerald-700';
+    return (
+      <div>
+        <div className="text-slate-700">
+          <LinkBudgetChart distance={value} large={large} />
+        </div>
+        <Readout
+          items={[
+            { label: '路径损耗', value: `${freeSpaceLossDb(value).toFixed(1)} dB` },
+            { label: '接收电平', value: `${rxLevelDbm(value).toFixed(1)} dBm` },
+            { label: '链路余量', value: `${margin.toFixed(1)} dB` },
+          ]}
+        />
+        <Chips
+          label="对照距离"
+          current={String(value)}
+          options={[
+            { key: '200', label: '200 m' },
+            { key: '500', label: '500 m' },
+            { key: '2000', label: '2000 m' },
+          ]}
+          onPick={(key) => onChange(Number(key))}
+        />
+        <p className={['mt-2 rounded-lg border px-2 py-1 text-[11px]', tone].join(' ')}>
+          {quality.label} · {quality.detail}
+        </p>
+        <Note>
+          发射 {LINK_TX_DBM} dBm（600 mW）+ 收发天线各 {LINK_ANTENNA_DBI} dBi − 路径损耗 = 接收电平；
+          余量 = 接收电平 − 接收灵敏度 {LINK_RX_SENSITIVITY_DBM} dBm。曲线按自由空间计算，不含遮挡。
+        </Note>
+      </div>
+    );
+  }
+
+  if (id === 'link' && viewId === 'antenna') {
+    return (
+      <div>
+        <figure className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <figcaption className="flex items-baseline justify-between text-[10px] text-slate-500">
+            <span className="tracking-[0.14em]">{principle.modelCaption}</span>
+            <span className="text-slate-400">教学示意 · 非等比例</span>
+          </figcaption>
+          <SectionDiagram id="link" large={large} />
+          <SectionLegend id="link" />
+        </figure>
+        <Readout
+          items={[
+            { label: '频段', value: `${LINK_FREQ_MHZ / 1000} GHz` },
+            { label: '发射功率', value: `${LINK_TX_DBM} dBm` },
+            { label: '天线增益', value: `${LINK_ANTENNA_DBI} dBi ×2` },
+          ]}
+        />
+        <Points points={principle.modelPoints} />
+        <Note>
+          极化错开 45° 约损失 3 dB（一半功率），完全正交时几乎收不到信号；机载天线向下伸，就是为了不被机身挡住。
+        </Note>
+      </div>
+    );
+  }
+
+  if (id === 'gimbal' && viewId === 'axis') {
+    return (
+      <div>
+        <figure className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <figcaption className="flex items-baseline justify-between text-[10px] text-slate-500">
+            <span className="tracking-[0.14em]">{principle.modelCaption}</span>
+            <span className="text-slate-400">教学示意 · 非等比例</span>
+          </figcaption>
+          <SectionDiagram id="gimbal" large={large} />
+          <SectionLegend id="gimbal" />
+        </figure>
+        <Readout
+          items={[
+            { label: '控制轴', value: '3 轴' },
+            { label: '俯仰行程', value: `±${GIMBAL_LIMIT_DEG}°` },
+            { label: '跟随增益', value: GIMBAL_FOLLOW_GAIN.toFixed(2) },
+          ]}
+        />
+        <Points points={principle.modelPoints} />
+        <Note>三个轴串在一起：外圈航向、中间横滚、内圈俯仰，越往里转动的惯量越小。</Note>
+      </div>
+    );
+  }
+
+  if (id === 'gimbal' && viewId === 'stabilize') {
+    const applied = gimbalApplied(value);
+    const residual = gimbalResidual(value);
+    return (
+      <div>
+        <div className="text-slate-700">
+          <GimbalChart bodyDeg={value} large={large} />
+        </div>
+        <Readout
+          items={[
+            { label: '机体姿态', value: `${value > 0 ? '+' : ''}${value}°` },
+            { label: '云台输出', value: `${applied > 0 ? '+' : ''}${applied.toFixed(1)}°` },
+            { label: '画面残余', value: `${Math.abs(residual).toFixed(1)}°` },
+          ]}
+        />
+        <Chips
+          label="对照姿态"
+          current={String(value)}
+          options={[
+            { key: '-20', label: '−20°' },
+            { key: '0', label: '0°' },
+            { key: '20', label: '20°' },
+          ]}
+          onPick={(key) => onChange(Number(key))}
+        />
+        <Note>
+          补偿角 = −机体姿态，实际输出按 {GIMBAL_FOLLOW_GAIN} 的跟随比例打折，两者相加就是画面残余。
+          本课姿态在 ±25° 内，还没到 ±{GIMBAL_LIMIT_DEG}° 的俯仰限位。
+        </Note>
+      </div>
+    );
+  }
+
+  if (id === 'frame' && viewId === 'structure') {
+    return (
+      <div>
+        <figure className="rounded-xl border border-slate-200 bg-slate-50/70 p-2.5">
+          <figcaption className="flex items-baseline justify-between text-[10px] text-slate-500">
+            <span className="tracking-[0.14em]">{principle.modelCaption}</span>
+            <span className="text-slate-400">教学示意 · 非等比例</span>
+          </figcaption>
+          <SectionDiagram id="frame" large={large} />
+          <SectionLegend id="frame" />
+        </figure>
+        <Readout
+          items={[
+            { label: '轴距', value: `${MODEL.wheelbaseMm} mm` },
+            { label: '中心板', value: '2.0 mm × 2' },
+            { label: '机臂', value: 'φ25 mm' },
+          ]}
+        />
+        <Points points={principle.modelPoints} />
+        <Note>
+          轴距 = 单臂长度 × 2：{ARM_LENGTH_MM} mm × 2 = {MODEL.wheelbaseMm} mm。碳板承担弯矩，碳管机臂承担桨的升力。
+        </Note>
+      </div>
+    );
+  }
+
+  if (id === 'frame' && viewId === 'stiffness') {
+    const bending = armBendingHz(value);
+    const blade = bladePassHz(hoverRpm());
+    const ratio = resonanceRatio(value, hoverRpm());
+    return (
+      <div>
+        <div className="text-slate-700">
+          <FrameStiffnessChart armLength={value} large={large} />
+        </div>
+        <Readout
+          items={[
+            { label: '一阶弯曲', value: `${bending.toFixed(0)} Hz` },
+            { label: '桨叶通过频率', value: `${blade.toFixed(0)} Hz` },
+            { label: '频率比', value: ratio.toFixed(2) },
+          ]}
+        />
+        <Chips
+          label="对照臂长"
+          current={String(value)}
+          options={[
+            { key: '240', label: '240 mm' },
+            { key: String(ARM_LENGTH_MM), label: `${ARM_LENGTH_MM} mm` },
+            { key: '360', label: '360 mm' },
+          ]}
+          onPick={(key) => onChange(Number(key))}
+        />
+        <Note>
+          一阶弯曲 f = K / L²：本机 {ARM_LENGTH_MM} mm 臂对应 {armBendingHz(ARM_LENGTH_MM).toFixed(0)} Hz，
+          当前 {value} mm 对应 {bending.toFixed(0)} Hz；桨叶通过频率按悬停 {hoverRpm().toFixed(0)} rpm 算。
+        </Note>
+        <Note>
+          频率比 {ratio.toFixed(2)}：大于 1 表示桨叶激励频率高于机臂一阶弯曲，不会把机臂"敲"起来；接近 1 就要换更硬的机臂。
+        </Note>
+      </div>
+    );
+  }
+
   return null;
 }
 
@@ -1857,7 +2272,7 @@ export default function PrinciplePanel({
         <header className="flex items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="flex flex-wrap items-center gap-1.5 text-[10px] tracking-[0.18em] text-slate-500">
-              {`原理 · ${PRINCIPLES.findIndex((item) => item.id === principle.id) + 1}/6`}
+              {`原理 · ${PRINCIPLES.findIndex((item) => item.id === principle.id) + 1}/${PRINCIPLES.length}`}
               <span className="rounded border border-slate-300/80 bg-slate-50 px-1 py-px tracking-normal text-slate-500">
                 {principle.system}
               </span>

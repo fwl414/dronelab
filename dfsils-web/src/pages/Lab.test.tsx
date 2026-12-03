@@ -138,7 +138,7 @@ describe('Lab 部件清单与详情卡', () => {
     renderLab();
 
     expect(screen.getByText('部件清单')).toBeTruthy();
-    expect(screen.getByText('17 / 17')).toBeTruthy();
+    expect(screen.getByText('18 / 18')).toBeTruthy();
     expect(screen.getByText('机架结构')).toBeTruthy();
     expect(screen.getByText('动力系统')).toBeTruthy();
     expect(screen.getByText('Flight Controller')).toBeTruthy();
@@ -242,7 +242,7 @@ describe('Lab 飞控部件卡直达姿态闭环', () => {
     expect(within(panel).getByText('初始 18°')).toBeTruthy();
   });
 
-  it('只有飞控部件卡提供课程入口', async () => {
+  it('机载计算机部件卡不提供原理入口', async () => {
     renderLab();
 
     await clickPart('机载计算机');
@@ -554,8 +554,8 @@ describe('下一步与探索进度', () => {
     fireEvent.click(screen.getByRole('button', { name: /探索进度/ }));
 
     expect(screen.getAllByText('已看').length).toBeGreaterThan(0);
-    // 部件 0 / 17、原理 1 / 6、导览 0 / 6
-    expect(screen.getByText('1/29')).toBeTruthy();
+    // 部件 0 / 18、原理 1 / 9、导览 0 / 6
+    expect(screen.getByText('1/33')).toBeTruthy();
   });
 
   it('导览走一站后记入探索进度', () => {
@@ -563,7 +563,7 @@ describe('下一步与探索进度', () => {
 
     fireEvent.click(screen.getByLabelText('导览'));
 
-    expect(screen.getByText('1/29')).toBeTruthy();
+    expect(screen.getByText('1/33')).toBeTruthy();
   });
 });
 

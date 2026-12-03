@@ -10,14 +10,20 @@ import {
   type MeshBasicMaterial,
 } from 'three';
 import {
+  ARM_LENGTH_MM,
   COMMUTATION,
   SATELLITES,
+  armBendingHz,
   attitudeError,
   averagePhaseVoltage,
   commutationIndex,
   enduranceMinutes,
   fixQuality,
+  gimbalApplied,
+  gimbalResidual,
   liftPerRotorGrams,
+  linkMarginDb,
+  linkQuality,
   mixerCorrection,
   packVoltageUnderLoad,
   phaseCurrents,
@@ -679,6 +685,86 @@ function GnssOverlay({ count }: { count: number }) {
   );
 }
 
+/** 图传：从机腹图传模块连到地面天线的回传链路，颜色随链路余量变化 */
+function LinkOverlay({ distance }: { distance: number }) {
+  const margin = linkMarginDb(distance);
+  const quality = linkQuality(distance);
+  const color =
+    quality.level === 'lost' ? '#dc2626' : quality.level === 'weak' ? '#d97706' : '#16a34a';
+  const vtx: [number, number, number] = [0.24, -0.3, -0.27];
+  const ground: [number, number, number] = [2.6, -1.6, -2.3];
+  return (
+    <group>
+      <Arrow from={vtx} to={ground} color={color} />
+      <MovingDots path={[vtx, ground]} color={color} count={3} speed={0.35} size={0.022} />
+      <Tag position={[1.3, -0.9, -1.2]}>
+        {`${Math.round(distance)} m · 余量 ${margin.toFixed(1)} dB · ${quality.label}`}
+      </Tag>
+    </group>
+  );
+}
+
+/** 云台：机腹下方的三个轴圈，标出补偿角与画面残余 */
+function GimbalOverlay({ bodyDeg }: { bodyDeg: number }) {
+  const applied = gimbalApplied(bodyDeg);
+  const residual = gimbalResidual(bodyDeg);
+  return (
+    <group>
+      <group position={[0, -0.32, 0.55]} rotation={[Math.PI / 2, 0, 0]}>
+        <mesh>
+          <torusGeometry args={[0.22, 0.008, 8, 40]} />
+          <meshBasicMaterial color="#2563eb" transparent opacity={0.75} />
+        </mesh>
+        <mesh rotation={[0, 0, Math.PI / 2]}>
+          <torusGeometry args={[0.17, 0.008, 8, 40]} />
+          <meshBasicMaterial color="#059669" transparent opacity={0.75} />
+        </mesh>
+        <mesh rotation={[0, Math.PI / 2, 0]}>
+          <torusGeometry args={[0.12, 0.008, 8, 40]} />
+          <meshBasicMaterial color="#d97706" transparent opacity={0.75} />
+        </mesh>
+      </group>
+      <Arrow from={[0, -0.02, 0.55]} to={[0, -0.7, 0.55]} color="#d97706" />
+      <Tag position={[0.62, -0.78, 0.55]}>
+        {`机体 ${bodyDeg > 0 ? '+' : ''}${bodyDeg}° · 云台 ${applied.toFixed(1)}° · 残余 ${Math.abs(
+          residual,
+        ).toFixed(1)}°`}
+      </Tag>
+    </group>
+  );
+}
+
+/** 机架：四条机臂随滑条伸缩，同时标出轴距与一阶弯曲频率 */
+function FrameOverlay({ armLength }: { armLength: number }) {
+  const scale = armLength / ARM_LENGTH_MM;
+  const bending = armBendingHz(armLength);
+  const tips: [number, number, number][] = [
+    [1.32, 0.1, 1.32],
+    [-1.32, 0.1, 1.32],
+    [1.32, 0.1, -1.32],
+    [-1.32, 0.1, -1.32],
+  ];
+  return (
+    <group>
+      {tips.map(([x, y, z], index) => {
+        const end: [number, number, number] = [x * scale, y, z * scale];
+        return (
+          <group key={index}>
+            <Arrow from={[0, y, 0]} to={end} color="#64748b" width={0.014} />
+            <mesh position={end}>
+              <sphereGeometry args={[0.05, 12, 10]} />
+              <meshBasicMaterial color="#94a3b8" transparent opacity={0.85} />
+            </mesh>
+          </group>
+        );
+      })}
+      <Tag position={[0, 0.78, 0]}>
+        {`臂长 ${armLength} mm · 轴距 ${armLength * 2} mm · 一阶 ${bending.toFixed(0)} Hz`}
+      </Tag>
+    </group>
+  );
+}
+
 export default function PrincipleOverlay({
   principleId,
   value,
@@ -701,6 +787,12 @@ export default function PrincipleOverlay({
         return <AttitudeOverlay initialDeg={value} />;
       case 'gnss':
         return <GnssOverlay count={value} />;
+      case 'link':
+        return <LinkOverlay distance={value} />;
+      case 'gimbal':
+        return <GimbalOverlay bodyDeg={value} />;
+      case 'frame':
+        return <FrameOverlay armLength={value} />;
       default:
         return null;
     }

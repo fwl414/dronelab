@@ -14,6 +14,9 @@ const pwm = PRINCIPLES.find((item) => item.id === 'pwm')!;
 const power = PRINCIPLES.find((item) => item.id === 'power')!;
 const attitude = PRINCIPLES.find((item) => item.id === 'attitude')!;
 const gnss = PRINCIPLES.find((item) => item.id === 'gnss')!;
+const link = PRINCIPLES.find((item) => item.id === 'link')!;
+const gimbal = PRINCIPLES.find((item) => item.id === 'gimbal')!;
+const frame = PRINCIPLES.find((item) => item.id === 'frame')!;
 
 const renderPanel = (principle = lift, props: Partial<Parameters<typeof PrinciplePanel>[0]> = {}) =>
   render(<PrinciplePanel principle={principle} onSelect={vi.fn()} onClose={vi.fn()} {...props} />);
@@ -27,7 +30,7 @@ describe('PrinciplePanel 课程骨架', () => {
     renderPanel();
 
     expect(screen.getByRole('dialog', { name: '桨叶 · 升力原理 原理页' })).toBeTruthy();
-    expect(screen.getByText(/原理 · 1\/6/)).toBeTruthy();
+    expect(screen.getByText(/原理 · 1\/9/)).toBeTruthy();
     expect(screen.getByText('动力系统')).toBeTruthy();
     expect(screen.getByText('桨叶把空气往下推')).toBeTruthy();
 
@@ -79,13 +82,13 @@ describe('PrinciplePanel 课程骨架', () => {
     expect(screen.getByLabelText('自动讲解').getAttribute('aria-pressed')).toBe('false');
   });
 
-  it('六个原理页全部可用，点击页码回调对应 id', () => {
+  it('全部原理页可用，点击页码回调对应 id', () => {
     const onSelect = vi.fn();
     renderPanel(lift, { onSelect });
 
     const nav = screen.getByRole('navigation', { name: '原理页切换' });
     const buttons = within(nav).getAllByRole('button') as HTMLButtonElement[];
-    expect(buttons).toHaveLength(6);
+    expect(buttons).toHaveLength(PRINCIPLES.length);
     expect(buttons.every((button) => !button.disabled)).toBe(true);
 
     fireEvent.click(screen.getByTitle('电调 · PWM 调速'));
@@ -456,6 +459,9 @@ describe('F06–F13 3D 模型视图配置', () => {
     power: 'battery_01',
     attitude: 'fc_01',
     gnss: 'gps_01',
+    link: 'vtx_01',
+    gimbal: 'gimbal_01',
+    frame: 'frame_01',
   };
 
   it('每门课的每个子视图都有机位、主讲部件与视角说明', () => {
@@ -589,5 +595,103 @@ describe('F07 放大弹卡', () => {
     fireEvent.change(within(dialog).getByLabelText('电角度'), { target: { value: '150' } });
     expect(within(dialog).getByText('B 进')).toBeTruthy();
     expect(within(dialog).getByText('C 出')).toBeTruthy();
+  });
+});
+
+describe('F14 图传课', () => {
+  it('默认 500 m 给出路径损耗、接收电平与链路余量', () => {
+    renderPanel(link);
+
+    expect(screen.getByText('101.7 dB')).toBeTruthy();
+    expect(screen.getByText('-69.9 dBm')).toBeTruthy();
+    expect(screen.getByText('20.1 dB')).toBeTruthy();
+    expect(screen.getByText(/稳定 · 余量 20.1 dB/)).toBeTruthy();
+  });
+
+  it('拉到 2000 m 掉进临界区', () => {
+    renderPanel(link);
+
+    fireEvent.click(screen.getByRole('button', { name: '2000 m' }));
+
+    expect(screen.getByText('8.1 dB')).toBeTruthy();
+    expect(screen.getByText(/临界 · 余量 8.1 dB/)).toBeTruthy();
+  });
+
+  it('天线子视图给出频段、发射功率与极化说明', () => {
+    renderPanel(link);
+
+    fireEvent.click(screen.getByRole('tab', { name: '天线' }));
+
+    expect(screen.getByRole('img', { name: '图传模块与天线极化示意' })).toBeTruthy();
+    expect(screen.getByText('5.8 GHz')).toBeTruthy();
+    expect(screen.getByText('27.8 dBm')).toBeTruthy();
+    expect(screen.getByText(/极化错开 45°/)).toBeTruthy();
+  });
+});
+
+describe('F15 云台课', () => {
+  it('默认机体 +12° 时云台反向补偿，画面只剩一点残余', () => {
+    renderPanel(gimbal);
+
+    expect(screen.getByText('+12°')).toBeTruthy();
+    expect(screen.getByText('-11.0°')).toBeTruthy();
+    expect(screen.getByText('1.0°')).toBeTruthy();
+  });
+
+  it('机体回平时云台不再补偿', () => {
+    renderPanel(gimbal);
+
+    fireEvent.click(screen.getByRole('button', { name: '0°' }));
+
+    expect(screen.getAllByText('0.0°')).toHaveLength(2);
+  });
+
+  it('抬头 20° 时补偿到 -18.4°', () => {
+    renderPanel(gimbal);
+
+    fireEvent.click(screen.getByRole('button', { name: '20°' }));
+
+    expect(screen.getByText('+20°')).toBeTruthy();
+    expect(screen.getByText('-18.4°')).toBeTruthy();
+    expect(screen.getByText('1.6°')).toBeTruthy();
+  });
+
+  it('三轴子视图给出结构图与俯仰行程', () => {
+    renderPanel(gimbal);
+
+    fireEvent.click(screen.getByRole('tab', { name: '三轴' }));
+
+    expect(screen.getByRole('img', { name: '三轴云台结构示意' })).toBeTruthy();
+    expect(screen.getByText('3 轴')).toBeTruthy();
+    expect(screen.getByText('±45°')).toBeTruthy();
+  });
+});
+
+describe('F16 机架课', () => {
+  it('默认 325 mm 臂长给出一阶弯曲与频率比', () => {
+    renderPanel(frame);
+
+    expect(screen.getByText('62 Hz')).toBeTruthy();
+    expect(screen.getByText('167 Hz')).toBeTruthy();
+    expect(screen.getByText('2.70')).toBeTruthy();
+  });
+
+  it('缩到 240 mm 时机臂更硬', () => {
+    renderPanel(frame);
+
+    fireEvent.click(screen.getByRole('button', { name: '240 mm' }));
+
+    expect(screen.getByText('114 Hz')).toBeTruthy();
+    expect(screen.getByText('1.47')).toBeTruthy();
+  });
+
+  it('结构子视图给出轴距与碳管口径', () => {
+    renderPanel(frame);
+
+    fireEvent.click(screen.getByRole('tab', { name: '结构' }));
+
+    expect(screen.getByRole('img', { name: '机架碳板与碳管机臂示意' })).toBeTruthy();
+    expect(screen.getByText('650 mm')).toBeTruthy();
+    expect(screen.getByText('φ25 mm')).toBeTruthy();
   });
 });

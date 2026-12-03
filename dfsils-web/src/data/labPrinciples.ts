@@ -1,7 +1,8 @@
 /**
  * 3D 实验室 · 原理页配置
- * 六页共用同一套「步骤讲解 + 参数滑条 + 可视化」骨架：
- * 桨叶升力、三相换相、PWM 调速、电池续航、姿态闭环、GPS 定位。
+ * 各页共用同一套「步骤讲解 + 参数滑条 + 可视化」骨架：
+ * 桨叶升力、三相换相、PWM 调速、电池续航、姿态闭环、GPS 定位，
+ * 以及图传链路、云台增稳、机架刚度三门结构 / 链路课。
  * 所有计算都是教学近似，面板中均标注了简化前提。
  */
 
@@ -55,7 +56,7 @@ export interface Principle {
   subtitle: string;
   available: boolean;
   /** 所属系统：原理卡右上角的分类标签 */
-  system: '动力系统' | '飞控系统';
+  system: '动力系统' | '飞控系统' | '链路系统' | '机架结构';
   /** 课程短名，例如「升力」「调速」，显示在页头课号后面 */
   tab: string;
   /** 课内子视图：每门课 2–3 个，和需求里的双视图 / 三视图一一对应 */
@@ -370,6 +371,109 @@ export function compassError(trueDeg: number, readingDeg: number): number {
 /** 地面航迹：有风时机头与航迹不一致，这里按固定风偏演示 */
 export function groundTrack(headingDeg: number, offsetDeg = COMPASS_TRACK_OFFSET_DEG): number {
   return normalizeDeg(headingDeg + offsetDeg);
+}
+
+/* --------------------------- 图传 · 链路预算 --------------------------- */
+
+/** 图传频段：5.8 GHz 是数字图传最常用的免许可频段之一 */
+export const LINK_FREQ_MHZ = 5800;
+/** 发射功率 600 mW 折算成 dBm：10·lg(600) ≈ 27.8 dBm */
+export const LINK_TX_DBM = 27.8;
+/** 收发两侧天线增益：教学按两侧各 2 dBi 的短棒天线计 */
+export const LINK_ANTENNA_DBI = 2;
+/** 接收灵敏度：低于这个电平就解不出画面 */
+export const LINK_RX_SENSITIVITY_DBM = -90;
+
+/** 自由空间损耗（dB）：32.44 + 20lg(f/MHz) + 20lg(d/km) */
+export function freeSpaceLossDb(distanceM: number): number {
+  const dKm = Math.max(distanceM, 1) / 1000;
+  return 32.44 + 20 * Math.log10(LINK_FREQ_MHZ) + 20 * Math.log10(dKm);
+}
+
+/** 接收电平（dBm）= 发射功率 + 收发天线增益 − 路径损耗 */
+export function rxLevelDbm(distanceM: number): number {
+  return LINK_TX_DBM + LINK_ANTENNA_DBI * 2 - freeSpaceLossDb(distanceM);
+}
+
+/** 链路余量（dB）= 接收电平 − 接收灵敏度；余量越大越耐遮挡 */
+export function linkMarginDb(distanceM: number): number {
+  return rxLevelDbm(distanceM) - LINK_RX_SENSITIVITY_DBM;
+}
+
+export type LinkLevel = 'good' | 'weak' | 'lost';
+
+/** 余量判定：≥10 dB 稳定，≥3 dB 临界，再低就失联 */
+export function linkQuality(distanceM: number): {
+  level: LinkLevel;
+  label: string;
+  detail: string;
+} {
+  const margin = linkMarginDb(distanceM);
+  if (margin < 3) {
+    return {
+      level: 'lost',
+      label: '失联',
+      detail: `余量 ${margin.toFixed(1)} dB，画面会先花屏再断开`,
+    };
+  }
+  if (margin < 10) {
+    return {
+      level: 'weak',
+      label: '临界',
+      detail: `余量 ${margin.toFixed(1)} dB，遇到遮挡或转身就可能掉画面`,
+    };
+  }
+  return {
+    level: 'good',
+    label: '稳定',
+    detail: `余量 ${margin.toFixed(1)} dB，还留有余量抗遮挡`,
+  };
+}
+
+/* ---------------------------- 云台 · 三轴增稳 ---------------------------- */
+
+/** 云台俯仰行程：教学按 ±45° 的常见三轴云台计 */
+export const GIMBAL_LIMIT_DEG = 45;
+/** 增稳回路的跟随比例：1 才是完全抵消，实际控制总留一点残差 */
+export const GIMBAL_FOLLOW_GAIN = 0.92;
+
+/** 需要转过的补偿角：与机体姿态反向 */
+export function gimbalCompensation(bodyDeg: number): number {
+  return -bodyDeg;
+}
+
+/** 限幅后的云台实际输出角 */
+export function gimbalApplied(bodyDeg: number): number {
+  const raw = gimbalCompensation(bodyDeg) * GIMBAL_FOLLOW_GAIN;
+  return Math.max(-GIMBAL_LIMIT_DEG, Math.min(GIMBAL_LIMIT_DEG, raw));
+}
+
+/** 画面残余倾斜：机体姿态加上云台实际输出，越接近 0 画面越稳 */
+export function gimbalResidual(bodyDeg: number): number {
+  return bodyDeg + gimbalApplied(bodyDeg);
+}
+
+/* ---------------------------- 机架 · 结构与刚度 ---------------------------- */
+
+/** 单臂长度（mm）：650 mm 轴距的对角一半 */
+export const ARM_LENGTH_MM = MODEL.wheelbaseMm / 2;
+
+/** 悬臂梁一阶弯曲频率的标定系数：按 325 mm 机臂约 62 Hz 拟合，量纲 Hz·mm² */
+const ARM_BENDING_K = 62 * ARM_LENGTH_MM * ARM_LENGTH_MM;
+
+/** 机臂一阶弯曲频率（Hz）：臂越长越软，频率按长度平方下降 */
+export function armBendingHz(armLengthMm: number): number {
+  return ARM_BENDING_K / (armLengthMm * armLengthMm);
+}
+
+/** 桨叶通过频率（Hz）：转速 × 叶数 / 60，是激励机臂振动的主频 */
+export function bladePassHz(rpm: number, blades = 2): number {
+  return (rpm * blades) / 60;
+}
+
+/** 频率比：通过频率 / 一阶弯曲频率；接近 1 就是共振风险区 */
+export function resonanceRatio(armLengthMm: number, rpm: number): number {
+  return bladePassHz(rpm) / armBendingHz(armLengthMm);
 }
 
 export type Phase = 'A' | 'B' | 'C';
@@ -774,6 +878,186 @@ export const PRINCIPLES: Principle[] = [
       {
         title: '磁罗盘怕干扰',
         body: '磁罗盘测的是地磁方向，电源线、电机和金属结构都会干扰它。所以罗盘要装在高处远离动力线，并且需要做校准。',
+      },
+    ],
+  },
+  {
+    id: 'link',
+    title: '图传 · 链路预算',
+    subtitle: '发射功率、路径损耗与接收余量',
+    available: true,
+    system: '链路系统',
+    tab: '图传',
+    views: [
+      { id: 'budget', label: '链路', default: true },
+      { id: 'antenna', label: '天线' },
+    ],
+    scene: {
+      views: {
+        budget: {
+          camera: [2.6, 0.2, 1.4],
+          target: [0.32, -0.5, -0.36],
+          part: 'vtx_01',
+          hint: '机尾图传 · 链路余量',
+        },
+        antenna: {
+          camera: [1.9, -0.1, 2.4],
+          target: [0.32, -0.55, -0.36],
+          part: 'vtx_01',
+          hint: '机尾图传 · 天线与极化',
+        },
+      },
+      // 动画机位：从机尾斜后方看回传信号离开天线
+      anim: {
+        camera: [2.9, 0.5, 1.9],
+        target: [0.32, -0.45, -0.36],
+        part: 'vtx_01',
+        hint: '机尾图传 · 回传信号',
+      },
+    },
+    modelCaption: '5.8 GHz 图传模块',
+    modelPoints: [
+      '模块只有一块橡皮大小，鞭状天线从机腹向下伸出。',
+      `发射功率 600 mW 折算约 ${LINK_TX_DBM} dBm，功率翻倍也只多 3 dB。`,
+      '天线极化方向要和地面天线一致，歪 45° 就损失一半功率。',
+    ],
+    slider: { label: '传输距离', min: 10, max: 3000, step: 10, unit: 'm', initial: 500 },
+    steps: [
+      {
+        title: '功率用 dBm 计',
+        body: `发射功率 600 mW 就是 ${LINK_TX_DBM} dBm。用对数刻度是因为链路里每一段都在乘增益或除损耗，换成 dB 之后加减就够了：功率翻倍只加 3 dB，翻十倍才加 10 dB。`,
+      },
+      {
+        title: '距离翻倍，损耗加 6 dB',
+        body: '自由空间损耗随距离平方增长：距离翻一倍，损耗加 6 dB，相当于发射功率被砍掉四分之三。所以图传距离上不去时，先看天线和遮挡，而不是一味加功率。',
+      },
+      {
+        title: '余量 = 接收电平 − 灵敏度',
+        body: `接收电平 = 发射功率 + 收发天线增益 − 路径损耗。它减去接收灵敏度 ${LINK_RX_SENSITIVITY_DBM} dBm 就是链路余量：余量 10 dB 以上算稳，3 dB 上下就会先花屏。`,
+      },
+      {
+        title: '天线与遮挡比功率更关键',
+        body: '天线极化不一致、机身挡住天线、贴地飞行，都会额外吃掉十几 dB。把天线放到机身下方、让极化对齐，比把功率从 600 mW 加到 1 W 更有效。',
+      },
+    ],
+  },
+  {
+    id: 'gimbal',
+    title: '云台 · 三轴增稳',
+    subtitle: '机体在动，画面不动',
+    available: true,
+    system: '飞控系统',
+    tab: '云台',
+    views: [
+      { id: 'axis', label: '三轴' },
+      { id: 'stabilize', label: '增稳', default: true },
+    ],
+    scene: {
+      views: {
+        axis: {
+          camera: [2.8, -0.6, 3.0],
+          target: [0, -0.9, 0.5],
+          part: 'gimbal_01',
+          hint: '机腹云台 · 三轴结构',
+        },
+        stabilize: {
+          camera: [2.2, 0.2, 3.4],
+          target: [0, -0.9, 0.5],
+          part: 'gimbal_01',
+          hint: '机腹云台 · 补偿角与残差',
+        },
+      },
+      // 动画机位：压到云台侧下方，机体倾斜与云台反向转动同时入画
+      anim: {
+        camera: [3.2, -1.2, 2.4],
+        target: [0, -0.95, 0.5],
+        part: 'gimbal_01',
+        hint: '机腹云台 · 反向补偿',
+      },
+    },
+    modelCaption: '三轴云台 · 俯仰 / 横滚 / 航向',
+    modelPoints: [
+      '三个无刷电机分别负责航向、横滚与俯仰，相机吊在最内一圈。',
+      'IMU 测出机体姿态，云台按反方向转过同样的角度。',
+      `俯仰轴只有 ±${GIMBAL_LIMIT_DEG}° 行程，超出就顶到机械限位。`,
+    ],
+    slider: { label: '机体俯仰角', min: -25, max: 25, step: 1, unit: '°', initial: 12 },
+    steps: [
+      {
+        title: '三轴各管一个方向',
+        body: '航向轴抵消机头左右转，横滚轴抵消左右倾，俯仰轴抵消前后点头。三轴串起来，相机才能在空中保持指向不变。',
+      },
+      {
+        title: '测出姿态才能反向抵消',
+        body: '云台自己有 IMU，测的是相机的实际姿态而不是机体姿态。控制回路把相机姿态与目标姿态相减，误差直接送给三个轴的电机。',
+      },
+      {
+        title: '补偿角与限位',
+        body: `机体低头 12°，云台就要抬头 12°。俯仰行程只有 ±${GIMBAL_LIMIT_DEG}°，超过之后云台顶到限位，画面只能跟着机体一起转。`,
+      },
+      {
+        title: '跟随增益留一点残差',
+        body: `增稳回路不会 100% 抵消，本课按 ${GIMBAL_FOLLOW_GAIN} 的跟随比例演示，所以画面还会剩下零点几度的倾斜。增益调到 1 理论最稳，但实际会被噪声与延迟限制。`,
+      },
+    ],
+  },
+  {
+    id: 'frame',
+    title: '机架 · 结构与刚度',
+    subtitle: '臂越长越软，共振要避开',
+    available: true,
+    system: '机架结构',
+    tab: '机架',
+    views: [
+      { id: 'structure', label: '结构' },
+      { id: 'stiffness', label: '刚度', default: true },
+    ],
+    scene: {
+      views: {
+        structure: {
+          camera: [4.2, 2.4, 4.6],
+          target: [-0.5, -0.1, 0.07],
+          part: 'frame_01',
+          hint: '机架 · 碳板与碳管',
+        },
+        stiffness: {
+          camera: [5.2, 1.6, 5.4],
+          target: [-0.5, 0, 0.07],
+          part: 'frame_01',
+          hint: '机架 · 一阶弯曲与轴距',
+        },
+      },
+      // 动画机位：退到斜上方，四条机臂的弯曲方向同时看得见
+      anim: {
+        camera: [3.4, 3.0, 3.6],
+        target: [-0.5, -0.05, 0.07],
+        part: 'frame_01',
+        hint: '机架 · 机臂弯曲演示',
+      },
+    },
+    modelCaption: '碳板 + 碳管机臂',
+    modelPoints: [
+      '上下两块 2.0 mm 碳板夹住四根 φ25 mm 碳管机臂。',
+      '管夹把机臂夹在板间，臂长决定整机轴距。',
+      '机臂越短越硬：一阶弯曲频率按长度平方上升。',
+    ],
+    slider: { label: '机臂长度', min: 240, max: 360, step: 5, unit: 'mm', initial: ARM_LENGTH_MM },
+    steps: [
+      {
+        title: '载荷从桨传到中心板',
+        body: '升力先作用在电机座，再经机臂传到上下中心板，最后由中心板把四份力合成一份。机架要做的就是把这条路径上的变形压到最小。',
+      },
+      {
+        title: '臂长决定轴距',
+        body: `对角两只电机的距离就是轴距，等于单臂长度的两倍。本机 ${MODEL.wheelbaseMm} mm 轴距对应 ${ARM_LENGTH_MM} mm 机臂。臂越长，桨盘越不容易互相干扰，但整机也越软。`,
+      },
+      {
+        title: '刚度随臂长快速下降',
+        body: '把机臂当成一端固定的悬臂梁，一阶弯曲频率与长度的平方成反比：臂长增加 20%，频率掉到原来的七成左右，整机更容易被电机激励起来。',
+      },
+      {
+        title: '避开共振区',
+        body: '桨叶通过频率等于转速乘叶数再除以 60。它与机臂一阶弯曲频率接近时，画面会出现高频果冻，飞控的振动滤波也会被拖垮。设计要求两者至少错开 15%。',
       },
     ],
   },

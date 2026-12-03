@@ -24,7 +24,7 @@ export const EXPLODE_LAYERS: ExplodeLayer[] = [
   { level: 7, name: '电机', parts: ['motor_01'] },
   { level: 8, name: '机臂与电机座', parts: ['frame_01'] },
   { level: 9, name: '动力分路与链路模块', parts: ['esc_01', 'pm_01', 'radio_01', 'vtx_01'] },
-  { level: 10, name: '下中心板', parts: ['frame_01'] },
+  { level: 10, name: '下中心板', parts: ['frame_01', 'gimbal_01'] },
   { level: 11, name: '电池与电池仓', parts: ['battery_01', 'bay_01'] },
   { level: 12, name: '起落架', parts: ['landing_01'] },
 ];

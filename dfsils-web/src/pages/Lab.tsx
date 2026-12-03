@@ -94,6 +94,9 @@ const PART_LESSONS: Partial<Record<PartId, { id: string; label: string }[]>> = {
   pm_01: [{ id: 'power', label: '电池分电课' }],
   fc_01: [{ id: 'attitude', label: '姿态闭环课' }],
   gps_01: [{ id: 'gnss', label: 'GPS 定位课' }],
+  vtx_01: [{ id: 'link', label: '图传链路课' }],
+  gimbal_01: [{ id: 'gimbal', label: '云台增稳课' }],
+  frame_01: [{ id: 'frame', label: '机架刚度课' }],
 };
 
 /** 机架子项的世界坐标焦点：与模型 [0, -0.72, 0]、scale 1.35 对应 */
