@@ -17,6 +17,10 @@
 | ![接线短路告警](docs/screenshots/05-wiring-short-warning.jpg) | ![学习与练习](docs/screenshots/06-learn-and-practice.jpg) |
 | **知识库检索** | **AI 导师（原文摘录 + 引用来源）** |
 | ![知识库检索](docs/screenshots/07-knowledge-base.jpg) | ![AI 导师](docs/screenshots/08-ai-tutor.jpg) |
+| **原理课 · 图传链路预算** | **原理课 · 云台三轴增稳** |
+| ![原理课 · 图传链路预算](docs/screenshots/09-lab-link-budget.jpg) | ![原理课 · 云台三轴增稳](docs/screenshots/10-lab-gimbal-stabilize.jpg) |
+| **原理课 · 机架结构与刚度** | |
+| ![原理课 · 机架结构与刚度](docs/screenshots/11-lab-frame-stiffness.jpg) | |
 
 ## 目录结构
 
